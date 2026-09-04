@@ -34,6 +34,8 @@ ln -sf "$DOTFILES_DIR/nvim/init.lua" ~/.config/nvim/init.lua
 
 Global tool versions are declared in `mise/config.toml`, symlinked to `~/.config/mise/config.toml`. Edit that file to add or change versions — no imperative `mise use` commands needed.
 
+Global npm packages to install alongside Node are declared in `mise/default-npm-packages`, symlinked to `~/.default-npm-packages` (a file mise reads automatically when installing/using node, one package per line).
+
 ## Homebrew
 
 `brew bundle --file=homebrew/Brewfile --cleanup` is used, so removing an entry from the Brewfile will uninstall that package on the next run of `install.sh`.

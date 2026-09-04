@@ -56,7 +56,7 @@ fi
 #    --cleanup removes anything not in Brewfile, keeping installs idempotent
 # --------------------------------------
 echo "==> Installing packages from Brewfile..."
-brew bundle --file="$BREWFILE" --cleanup
+brew bundle --file="$BREWFILE" --cleanup --force
 
 # --------------------------------------
 # 5. Symlink mise config
@@ -64,6 +64,7 @@ brew bundle --file="$BREWFILE" --cleanup
 echo "==> Symlinking mise config..."
 mkdir -p ~/.config/mise
 ln -sf "$DOTFILES_DIR/mise/config.toml" ~/.config/mise/config.toml
+ln -sf "$DOTFILES_DIR/mise/default-npm-packages" ~/.default-npm-packages
 mise trust "$DOTFILES_DIR/mise/config.toml"
 mise settings ruby.compile=false
 mise install
