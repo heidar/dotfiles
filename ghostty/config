@@ -20,3 +20,6 @@ shell-integration = detect
 copy-on-select = false
 clipboard-read = ask
 clipboard-paste-protection = true
+
+# Set TERM that works everywhere
+term = xterm-256color

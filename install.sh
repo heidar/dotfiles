@@ -53,10 +53,9 @@ fi
 
 # --------------------------------------
 # 4. Install packages from Brewfile
-#    --cleanup removes anything not in Brewfile, keeping installs idempotent
 # --------------------------------------
 echo "==> Installing packages from Brewfile..."
-brew bundle --file="$BREWFILE" --cleanup --force
+brew bundle --file="$BREWFILE" --force
 
 # --------------------------------------
 # 5. Symlink mise config
