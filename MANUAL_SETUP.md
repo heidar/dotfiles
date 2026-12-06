@@ -60,3 +60,11 @@ Things that can't be scripted reliably. Work through these after running `instal
 - [ ] Add SSH keys to 1Password
 - [ ] Add public key files to `~/.ssh/`
 - [ ] Configure `~/.ssh/config` with `IdentityAgent` and per-host `IdentityFile` entries
+
+---
+
+## TextEdit
+Only needed if `macos.sh` printed "skipped TextEdit settings" (the terminal lacked Full Disk Access).
+- [ ] **Settings → New Document → Format** — Plain text
+- [ ] **Settings → New Document → Font → Plain text font** — Menlo Regular 13
+- [ ] **Settings → Open and Save → Plain Text File Encoding** — Unicode (UTF-8) for opening and saving

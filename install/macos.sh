@@ -124,16 +124,16 @@ mkdir -p ~/Code ~/Archive
 ##############################
 # TextEdit tweaks
 ##############################
-# Default to plain text
-defaults write com.apple.TextEdit RichText -int 0
-
-# Ensure new plain text documents use UTF-8
-defaults write com.apple.TextEdit PlainTextEncoding -int 4
-defaults write com.apple.TextEdit PlainTextEncodingForWrite -int 4
-
-# Set monospaced font (Menlo) for plain text
-defaults write com.apple.TextEdit NSFixedPitchFont -string "Menlo-Regular"
-defaults write com.apple.TextEdit NSFixedPitchFontSize -int 13
+# TextEdit is sandboxed: its prefs live in ~/Library/Containers, which macOS only lets
+# the terminal write with Full Disk Access. Skip (don't abort the script) without it.
+if defaults write com.apple.TextEdit RichText -int 0 2>/dev/null; then   # plain text by default
+  defaults write com.apple.TextEdit PlainTextEncoding -int 4             # UTF-8
+  defaults write com.apple.TextEdit PlainTextEncodingForWrite -int 4
+  defaults write com.apple.TextEdit NSFixedPitchFont -string "Menlo-Regular"
+  defaults write com.apple.TextEdit NSFixedPitchFontSize -int 13
+else
+  echo "WARNING: skipped TextEdit settings — give your terminal Full Disk Access and re-run, or see MANUAL_SETUP.md"
+fi
 
 ##############################
 # macOS app cleanup
