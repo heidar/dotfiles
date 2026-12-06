@@ -8,8 +8,10 @@ bindkey -e
 ##############################
 # PATH
 ##############################
-# Homebrew first, so its git/curl/jq win over /usr/bin (path_helper appends it last)
+# Homebrew first, so its git/jq win over /usr/bin (path_helper appends it last)
 eval "$(/opt/homebrew/bin/brew shellenv)"
+# curl is keg-only (macOS ships its own); prefer Homebrew's newer build
+export PATH="$HOMEBREW_PREFIX/opt/curl/bin:$PATH"
 export PATH="$HOME/.local/bin:$PATH"
 
 ##############################
