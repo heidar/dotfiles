@@ -8,6 +8,8 @@ bindkey -e
 ##############################
 # PATH
 ##############################
+# Homebrew first, so its git/curl/jq win over /usr/bin (path_helper appends it last)
+eval "$(/opt/homebrew/bin/brew shellenv)"
 export PATH="$HOME/.local/bin:$PATH"
 
 ##############################
@@ -35,7 +37,7 @@ setopt INC_APPEND_HISTORY_TIME HIST_IGNORE_ALL_DUPS HIST_REDUCE_BLANKS HIST_VERI
 ##############################
 # Antidote plugin manager
 ##############################
-source "$(brew --prefix)/opt/antidote/share/antidote/antidote.zsh"
+source "$HOMEBREW_PREFIX/opt/antidote/share/antidote/antidote.zsh"
 antidote load   # reads ~/.zsh_plugins.txt
 
 ##############################
@@ -82,7 +84,4 @@ eval "$(direnv hook zsh)"
 ##############################
 eval "$(starship init zsh)"
 
-# Added by LM Studio CLI (lms)
-export PATH="$PATH:/Users/heidar/.lmstudio/bin"
-# End of LM Studio CLI section
-
+export PATH=$PATH:$HOME/.maestro/bin

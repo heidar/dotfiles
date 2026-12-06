@@ -6,9 +6,19 @@
   <string>com.user.brew-maint</string>
   <key>ProgramArguments</key>
   <array>
-    <string>/bin/bash</string>
+    <string>/bin/zsh</string>
     <string>-c</string>
-    <string>/opt/homebrew/bin/brew update &amp;&amp; /opt/homebrew/bin/brew upgrade &amp;&amp; /opt/homebrew/bin/brew cleanup &amp;&amp; /opt/homebrew/bin/mise upgrade &amp;&amp; /bin/zsh -c 'eval "$(/opt/homebrew/bin/brew shellenv)" &amp;&amp; source "$(brew --prefix)/opt/antidote/share/antidote/antidote.zsh" &amp;&amp; antidote update'</string>
+    <string>
+      exec &gt;&gt;"$HOME/Library/Logs/brew-maint.log" 2&gt;&amp;1
+      echo "==> $(date)"
+      eval "$(/opt/homebrew/bin/brew shellenv)"
+      # Steps are independent: one failing (e.g. a cask that needs sudo) must not skip the rest
+      brew update
+      brew upgrade
+      brew cleanup
+      mise upgrade
+      source "$HOMEBREW_PREFIX/opt/antidote/share/antidote/antidote.zsh" &amp;&amp; antidote update
+    </string>
   </array>
   <key>StartCalendarInterval</key>
   <dict>
@@ -17,9 +27,5 @@
     <key>Minute</key>
     <integer>0</integer>
   </dict>
-  <key>StandardOutPath</key>
-  <string>/tmp/brew-maint.log</string>
-  <key>StandardErrorPath</key>
-  <string>/tmp/brew-maint.log</string>
 </dict>
 </plist>

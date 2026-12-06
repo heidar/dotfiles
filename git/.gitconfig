@@ -54,10 +54,18 @@
     format = ssh
 
 [gpg "ssh"]
-    program = /Applications/1Password.app/Contents/MacOS/op-ssh-sign
+    allowedSignersFile = ~/.ssh/allowed_signers   # lets `git log --show-signature` verify
 
 [include]
     path = ~/.gitconfig.local   # contains user, signingkey
 
 [user]
     # leave empty here; filled in local config
+[credential "https://github.com"]
+	helper = 
+	helper = !/opt/homebrew/bin/gh auth git-credential
+[credential "https://gist.github.com"]
+	helper = 
+	helper = !/opt/homebrew/bin/gh auth git-credential
+[safe]
+	directory = /Users/heidar/actions-runner/baby-app/_work/baby-app/baby-app

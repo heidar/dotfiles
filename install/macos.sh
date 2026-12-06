@@ -42,6 +42,9 @@ defaults write com.apple.WindowManager StandardHideDesktopIcons -bool true
 defaults write com.apple.WindowManager HideDesktop -bool true
 defaults write com.apple.WindowManager GloballyEnabled -bool false    # Stage Manager off
 defaults write com.apple.WindowManager EnableTiledWindowMargins -bool true
+defaults write com.apple.WindowManager EnableTilingByEdgeDrag -bool false
+defaults write com.apple.WindowManager EnableTopTilingByEdgeDrag -bool false
+defaults write com.apple.WindowManager EnableTilingOptionAccelerator -bool false
 
 ##############################
 # Finder
@@ -53,13 +56,12 @@ defaults write com.apple.finder NewWindowTarget -string "PfHm"
 defaults write com.apple.finder NewWindowTargetPath -string "file://${HOME}/"
 
 ##############################
-# Screenshots & Clipboard
+# Screenshots
 ##############################
 mkdir -p ~/Downloads
 defaults write com.apple.screencapture location -string "${HOME}/Downloads"
 defaults write com.apple.screencapture type -string "png"
 defaults write com.apple.screencapture disable-shadow -bool true
-defaults write com.apple.ClipboardHistoryLogging enable -bool true
 
 ##############################
 # Hostname
@@ -81,8 +83,6 @@ defaults write com.apple.coreservices.useractivityd ActivityReceivingAllowed -bo
 # Security & Privacy
 ##############################
 echo "  -> Security & privacy..."
-defaults write com.apple.screensaver askForPassword -int 1
-defaults write com.apple.screensaver askForPasswordDelay -int 0
 defaults -currentHost write com.apple.screensaver idleTime -int 300
 sudo /usr/libexec/ApplicationFirewall/socketfilterfw --setglobalstate on
 sudo defaults write /Library/Preferences/com.apple.loginwindow GuestEnabled -bool false

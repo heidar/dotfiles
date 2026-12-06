@@ -4,11 +4,13 @@
 
 ```
 dotfiles/
+├── ghostty/        # config
 ├── git/            # .gitconfig, .gitignore_global
 ├── homebrew/       # Brewfile
-├── install/        # macos.sh, LaunchAgent plist
+├── install/        # macos.sh, LaunchAgent plists
 ├── mise/           # config.toml (global tool versions)
 ├── nvim/           # init.lua
+├── zed/            # settings.json
 ├── zsh/            # .zshrc, .zsh_plugins.txt
 └── install.sh      # idempotent bootstrap script
 ```
@@ -38,4 +40,8 @@ Global npm packages to install alongside Node are declared in `mise/default-npm-
 
 ## Homebrew
 
-`brew bundle --file=homebrew/Brewfile --cleanup` is used, so removing an entry from the Brewfile will uninstall that package on the next run of `install.sh`.
+`install.sh` runs `brew bundle --file=homebrew/Brewfile --force` without `--cleanup`, so removing an entry from the Brewfile does **not** uninstall it. Uninstall it manually, or preview strays with `brew bundle cleanup --file=homebrew/Brewfile` (add `--force` to remove them).
+
+## LaunchAgents
+
+Plists in `install/` are copied (not symlinked) to `~/Library/LaunchAgents` and loaded with `launchctl bootstrap`. Re-run `install.sh` after editing them. `com.user.brew-maint` runs daily at 03:00 and logs to `~/Library/Logs/brew-maint.log`.

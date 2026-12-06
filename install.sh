@@ -75,17 +75,23 @@ echo "==> Applying macOS defaults..."
 bash "$MACOS_SCRIPT"
 
 # --------------------------------------
-# 7. Automatic Homebrew updates
+# 7. LaunchAgents (Homebrew auto-update, Caps Lock → Control)
 # --------------------------------------
-echo "==> Setting up automatic Homebrew updates..."
-mkdir -p ~/Library/LaunchAgents
-cp "$BREW_PLIST" ~/Library/LaunchAgents/
-launchctl load ~/Library/LaunchAgents/com.user.brew-maint.plist 2>/dev/null || true
+install_agent() {
+  local label dest
+  label="$(basename "$1" .plist)"
+  dest="$HOME/Library/LaunchAgents/$label.plist"
+  cp "$1" "$dest"
+  # launchd refuses to load plists carrying the quarantine xattr
+  xattr -d com.apple.quarantine "$dest" 2>/dev/null || true
+  launchctl bootout "gui/$(id -u)/$label" 2>/dev/null || true
+  launchctl bootstrap "gui/$(id -u)" "$dest"
+}
 
-echo "==> Remapping Caps Lock to Control..."
-KEYREMAP_PLIST="$DOTFILES_DIR/install/com.user.keyremap.plist"
-cp "$KEYREMAP_PLIST" ~/Library/LaunchAgents/
-launchctl load ~/Library/LaunchAgents/com.user.keyremap.plist 2>/dev/null || true
+echo "==> Installing LaunchAgents..."
+mkdir -p ~/Library/LaunchAgents
+install_agent "$BREW_PLIST"
+install_agent "$DOTFILES_DIR/install/com.user.keyremap.plist"
 
 # --------------------------------------
 # 8. Create config directories
