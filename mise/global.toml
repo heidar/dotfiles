@@ -1,11 +1,15 @@
 # The machine-wide tool list, for every machine: the common minimum. A tool that only some
 # projects need is declared in those projects' own mise config. A machine that wants more
 # everywhere adds it to its own ~/.config/mise/config.toml.
+[settings]
+# A new release of any tool is installed only once it is 7 days old.
+minimum_release_age = "7d"
+
 [tools]
 # Node's official Linux build needs libatomic.so.1 (Debian: libatomic1), a prerequisite that
 # install/prereqs.sh checks for.
 node = "26"
-python = "3.13"
+python = "3.14"
 uv = "latest"
 ripgrep = "latest"
 fd = "latest"
@@ -13,6 +17,5 @@ jq = "latest"
 gh = "latest"
 fzf = "latest"
 starship = "latest"
-delta = "latest"
 neovim = "latest"
 tmux = "latest"

@@ -41,8 +41,9 @@ if (( $+commands[fzf] )); then
   eval "$(fzf --zsh)"
 fi
 
-# Prompt, with the git branch
-if (( $+commands[starship] )); then
+# Prompt, with the git branch. Not on a dumb terminal (an agent's shell): starship refuses to
+# start there and says so.
+if [[ ${TERM:-} != dumb ]] && (( $+commands[starship] )); then
   eval "$(starship init zsh)"
 fi
 

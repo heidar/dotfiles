@@ -14,8 +14,6 @@ _dotfiles_prepend() {
 # Homebrew (Mac): set again on every source, since a login shell's /etc/zprofile reorders PATH.
 if [ -x /opt/homebrew/bin/brew ]; then
   eval "$(/opt/homebrew/bin/brew shellenv)"
-  # curl is keg-only (macOS ships its own); prefer Homebrew's newer build
-  _dotfiles_prepend "$HOMEBREW_PREFIX/opt/curl/bin"
 fi
 
 # Tools installed by mise: shims work in shells that never run `mise activate`.

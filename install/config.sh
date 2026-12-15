@@ -5,8 +5,8 @@
 # Nothing a tool writes may land in this repo, so a tool's own config file is never a link into
 # it. The files tools write to (~/.gitconfig, the shell's rc files, mise's config.toml) stay
 # the machine's own, and the repo's config is pulled in from them:
-#   git   ~/.gitconfig includes git/.gitconfig (and, on the Mac, git/lfs.gitconfig); the ignore
-#         rules are a marked block in ~/.config/git/ignore beside the machine's own rules
+#   git   ~/.gitconfig includes git/.gitconfig; the ignore rules are a marked block in
+#         ~/.config/git/ignore beside the machine's own rules
 #   bash  ~/.profile and ~/.bashrc source shell/env.sh; ~/.bashrc sources shell/interactive.bash
 #   zsh   ~/.zshenv, ~/.zprofile and ~/.zshrc source shell/ (Mac)
 #   mise  ~/.config/mise/conf.d/dotfiles.toml is a generated copy of mise/global.toml, beside the
@@ -110,10 +110,6 @@ source_line() { # source_line <file>
 # come first, so anything the machine sets itself wins.
 signing_file=$HOME/.config/dotfiles/signing.gitconfig
 git_includes=$(printf '[include]\n\tpath = %s\n\tpath = %s' "$signing_file" "$DOTFILES_DIR/git/.gitconfig")
-if [ "$OS" = Darwin ]; then
-  # Git LFS is installed on the Mac only; its filter is required, so Debian must not get it.
-  git_includes=$(printf '%s\n\tpath = %s' "$git_includes" "$DOTFILES_DIR/git/lfs.gitconfig")
-fi
 drop_legacy_link "$HOME/.gitconfig" git/.gitconfig
 ensure_block "$HOME/.gitconfig" top git "$git_includes"
 
@@ -177,7 +173,6 @@ link "$DOTFILES_DIR/nvim/init.lua" "$HOME/.config/nvim/init.lua"
 
 # --- Mac workstation config ------------------------------------------------------------------
 if [ "$OS" = Darwin ]; then
-  link "$DOTFILES_DIR/mise/default-npm-packages" "$HOME/.default-npm-packages"
   link "$DOTFILES_DIR/ghostty/config" "$HOME/.config/ghostty/config"
   # Zed rewrites its settings, so the machine gets its own copy to start from.
   seed "$DOTFILES_DIR/zed/settings.json" "$HOME/.config/zed/settings.json"

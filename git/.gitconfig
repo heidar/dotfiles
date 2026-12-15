@@ -1,14 +1,5 @@
 [core]
     editor = nvim
-    pager = delta
-
-[interactive]
-    diffFilter = delta --color-only
-
-[delta]
-    navigate = true
-    line-numbers = true
-    syntax-theme = ansi
 
 [init]
     defaultBranch = main
@@ -19,20 +10,7 @@
 [diff]
     colorMoved = default
 
-[alias]
-    st = status
-    co = checkout
-    br = branch
-    cm = commit
-    df = diff
-    gr = grep
-    lg = log --graph --decorate --oneline --abbrev-commit
-    amend = commit --amend --no-edit
-    unstage = reset HEAD --
-    last = log -1 HEAD
-
 [push]
-    default = simple
     autoSetupRemote = true
 
 [pull]

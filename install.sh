@@ -34,6 +34,12 @@ if [ "$OS" = Linux ]; then
 
   install_tools
 
+  echo "==> Installing omp..."
+  bash "$DOTFILES_DIR/install/omp.sh"
+
+  echo "==> Setting up the nightly update..."
+  bash "$DOTFILES_DIR/install/nightly.sh"
+
   echo
   echo "Install complete! Start a new shell (or log in again) to pick up the environment."
   exit 0
@@ -133,14 +139,10 @@ echo "==> Starting Syncthing..."
 brew services start syncthing 2>/dev/null || true
 
 # --------------------------------------
-# 9. Claude (requires Tailscale — skip if unavailable)
+# 9. omp, with its own installer (the one agent CLI this setup installs)
 # --------------------------------------
-echo "==> Installing Claude..."
-if [[ -f ~/.local/bin/claude ]]; then
-  echo "Claude already installed, skipping."
-else
-  curl -fsSL https://claude.ai/install.sh | bash || echo "Claude install failed (Tailscale required?) — skipping."
-fi
+echo "==> Installing omp..."
+bash "$DOTFILES_DIR/install/omp.sh"
 
 # --------------------------------------
 echo
