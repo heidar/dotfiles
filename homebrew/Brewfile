@@ -5,9 +5,6 @@
 # CLI Tools
 ##############################
 brew "cocoapods"
-brew "curl"
-brew "git"
-brew "git-lfs"
 brew "mas"
 brew "mise"
 brew "syncthing"
