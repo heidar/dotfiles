@@ -1,5 +1,5 @@
 #!/usr/bin/env zsh
-# Interactive layer for zsh (the Mac's shell): prompt, history, fuzzy history search,
+# For interactive zsh (the Mac's shell): prompt, history, fuzzy history search,
 # suggestions as you type, syntax colours. It adds commands and never changes what a standard
 # command does. Sourced from ~/.zshrc (see install/config.sh).
 
@@ -12,17 +12,16 @@ export VISUAL="zed --wait"
 HISTSIZE=200000
 SAVEHIST=$HISTSIZE
 HISTFILE=${HISTFILE:-$HOME/.zsh_history}
-setopt INC_APPEND_HISTORY_TIME HIST_IGNORE_ALL_DUPS HIST_REDUCE_BLANKS HIST_VERIFY HIST_IGNORE_SPACE SHARE_HISTORY
+setopt HIST_IGNORE_ALL_DUPS HIST_REDUCE_BLANKS HIST_VERIFY HIST_IGNORE_SPACE SHARE_HISTORY
 
 # Only a colour flag may be aliased
 alias ls='ls -G'
 
 # Completion
 autoload -Uz compinit
-compinit -C
+compinit
 _comp_options+=(globdots)
 zstyle ':completion:*' menu select
-zstyle ':completion::complete:*' gain-privileges 1
 
 # Suggestions as you type (Homebrew's package, no plugin manager)
 if [[ -n ${HOMEBREW_PREFIX:-} && -r $HOMEBREW_PREFIX/share/zsh-autosuggestions/zsh-autosuggestions.zsh ]]; then

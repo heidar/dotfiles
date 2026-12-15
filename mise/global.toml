@@ -2,7 +2,8 @@
 # projects need is declared in those projects' own mise config. A machine that wants more
 # everywhere adds it to its own ~/.config/mise/config.toml.
 [settings]
-# A new release of any tool is installed only once it is 7 days old.
+# A new release of any tool is installed only once it is 7 days old: the nightly update
+# installs unattended, and a hijacked release is usually caught within days.
 minimum_release_age = "7d"
 
 [tools]

@@ -25,7 +25,6 @@
 [gpg "ssh"]
     allowedSignersFile = ~/.ssh/allowed_signers   # lets `git log --show-signature` verify
 
-# The machine's own identity and signing key (untracked). A machine that names a signing key
-# there signs its commits; install/config.sh turns that on beside the key.
+# The machine's own identity (untracked), and its signing key and commit.gpgsign if it signs.
 [include]
     path = ~/.gitconfig.local

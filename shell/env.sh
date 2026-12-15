@@ -1,6 +1,8 @@
 # shellcheck shell=bash
-# Base layer: the environment every shell gets, interactive or not. Sourced from the shell's
-# startup files (see install/config.sh); never executed. Works in bash and zsh.
+# The environment every shell gets, interactive or not. Sourced from the shell's startup files
+# (see install/config.sh); never executed. For bash and zsh: a plain sh that reads ~/.profile
+# stops here, since the syntax below would end its session.
+[ -n "${BASH_VERSION:-}${ZSH_VERSION:-}" ] || return 0
 
 # Put a directory first on PATH, once.
 _dotfiles_prepend() {

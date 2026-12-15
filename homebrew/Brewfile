@@ -1,5 +1,5 @@
 # Mac-only and what mise cannot provide. Cross-platform command-line tools are in
-# mise/global.toml (ADR 0001).
+# mise/global.toml.
 
 ##############################
 # CLI Tools

@@ -40,7 +40,6 @@ defaults write com.apple.WindowManager HideWidgets -int 1
 defaults write com.apple.WindowManager StageManagerHideWidgets -int 1
 defaults write com.apple.WindowManager StandardHideDesktopIcons -bool true
 defaults write com.apple.WindowManager HideDesktop -bool true
-defaults write com.apple.WindowManager GloballyEnabled -bool false # Stage Manager off
 defaults write com.apple.WindowManager EnableTiledWindowMargins -bool true
 defaults write com.apple.WindowManager EnableTilingByEdgeDrag -bool false
 defaults write com.apple.WindowManager EnableTopTilingByEdgeDrag -bool false
@@ -50,7 +49,6 @@ defaults write com.apple.WindowManager EnableTilingOptionAccelerator -bool false
 # Finder
 ##############################
 defaults write NSGlobalDomain AppleShowAllExtensions -bool true
-defaults write com.apple.finder AppleShowAllFiles -bool false
 defaults write com.apple.desktopservices DSDontWriteNetworkStores -bool true
 defaults write com.apple.finder NewWindowTarget -string "PfHm"
 defaults write com.apple.finder NewWindowTargetPath -string "file://${HOME}/"
@@ -60,7 +58,6 @@ defaults write com.apple.finder NewWindowTargetPath -string "file://${HOME}/"
 ##############################
 mkdir -p ~/Downloads
 defaults write com.apple.screencapture location -string "${HOME}/Downloads"
-defaults write com.apple.screencapture type -string "png"
 defaults write com.apple.screencapture disable-shadow -bool true
 
 ##############################
@@ -128,7 +125,7 @@ if defaults write com.apple.TextEdit RichText -int 0 2>/dev/null; then # plain t
   defaults write com.apple.TextEdit NSFixedPitchFont -string "Menlo-Regular"
   defaults write com.apple.TextEdit NSFixedPitchFontSize -int 13
 else
-  echo "WARNING: skipped TextEdit settings — give your terminal Full Disk Access and re-run, or see MANUAL_SETUP.md"
+  echo "WARNING: skipped TextEdit settings — give your terminal Full Disk Access and re-run, or see README.md"
 fi
 
 ##############################
@@ -145,13 +142,19 @@ REMOVE_APPS=(
   "/Applications/Keynote.app"
 )
 
+removed=
 for app in "${REMOVE_APPS[@]}"; do
-  [ -d "$app" ] && sudo rm -rf "$app" && echo "Deleted $app"
+  [ -d "$app" ] || continue
+  sudo rm -rf "$app"
+  echo "Deleted $app"
+  removed=1
 done
 
-# Refresh Launch Services
-/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister \
-  -r -domain local -domain system -domain user
+# Refresh Launch Services, when an app went
+if [ -n "$removed" ]; then
+  /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister \
+    -r -domain local -domain system -domain user
+fi
 
 ##############################
 # Reload Finder & Dock
