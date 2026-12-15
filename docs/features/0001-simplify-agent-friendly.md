@@ -72,12 +72,16 @@ The setup is three layers:
 
 - `README.md` has install steps for both systems. `AGENTS.md`, `docs/PRODUCT.md` and `docs/ARCHITECTURE.md` describe the layers, the local files and the check command, and nothing that no longer exists.
 
+### Before the existing machine is moved
+
+- Each project on the existing Debian machine that used a global npm package declares that tool itself, in a pull request on its own repo, opened before the machine is moved over.
+
 ## Out of scope
 
 - Agent tooling: which agent CLIs are installed where, agent skills, `~/.claude`, a global `AGENTS.md`. Claude Code is installed as today, on the Mac only.
 - Credentials. Which tokens and keys a machine holds is decided per machine, by hand.
 - Which apps are installed on the Mac.
-- Other repos. Moving a tool into the project that uses it is that project's change.
+- Other repos, apart from the pull requests under "Before the existing machine is moved": each declares one tool and changes nothing else. Moving any other tool into the project that uses it is that project's change.
 - Making the repo private, or rewriting its history.
 - Linux other than Debian; desktop apps on Linux; anything on Linux that needs sudo.
 - Changing the login shell on either system.
@@ -101,4 +105,8 @@ The setup is three layers:
 
 ### 1: The three-layer setup, on both systems, with its checks
 
-The criteria above are this slice's.
+Every criterion above is this slice's, except the one under "Before the existing machine is moved".
+
+### 2: Projects declare the tools they took from the machine
+
+In parallel with slice 1. The criterion under "Before the existing machine is moved" is this slice's. Nothing in this repo changes: the work is one pull request on each project's own repo, which the human merges.
