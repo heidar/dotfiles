@@ -5,7 +5,6 @@ Description=Update mise and the tools in the machine-wide list
 Type=oneshot
 # The log is appended to; install/nightly.sh creates its directory.
 StandardOutput=append:%h/.local/state/dotfiles/update.log
-StandardError=inherit
 Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
 # Written by install/nightly.sh: MISE_BIN, the mise this machine has.
 EnvironmentFile=%h/.config/dotfiles/update.env

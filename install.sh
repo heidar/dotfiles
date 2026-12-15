@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Sets up this machine. Safe to run again.
-#   Debian: the base and interactive layers. No sudo, nothing personal. Needs git, curl and
-#           libatomic1 installed first (install/prereqs.sh checks).
-#   Mac:    all three layers, plus apps, macOS settings and LaunchAgents. Asks for sudo.
+#   Debian: tools, config, omp and a nightly update, for the current user. No sudo. Needs git,
+#           curl and libatomic1 installed first (install/prereqs.sh checks).
+#   Mac:    the same, plus apps, macOS settings and LaunchAgents. Asks for sudo.
 # To put only the config in place (no sudo, no installs): install/config.sh
 set -euo pipefail
 
@@ -11,7 +11,7 @@ OS="$(uname -s)"
 
 export PATH="$HOME/.local/bin:$PATH"
 
-# mise installs the command-line tools and language runtimes on both systems (ADR 0001).
+# mise installs the command-line tools and language runtimes on both systems.
 install_tools() {
   echo "==> Installing tools with mise..."
   # From the home directory, so only the machine-wide list is installed, not this repo's linters
@@ -19,9 +19,6 @@ install_tools() {
 }
 
 if [ "$OS" = Linux ]; then
-  # --------------------------------------
-  # Debian: base and interactive layers, as the current user
-  # --------------------------------------
   bash "$DOTFILES_DIR/install/prereqs.sh"
 
   echo "==> Installing mise..."
@@ -50,24 +47,11 @@ if [ "$OS" != Darwin ]; then
   exit 1
 fi
 
-# --------------------------------------
-# Mac paths
-# --------------------------------------
-BREWFILE="$DOTFILES_DIR/homebrew/Brewfile"
-MACOS_SCRIPT="$DOTFILES_DIR/install/macos.sh"
-BREW_PLIST="$DOTFILES_DIR/install/com.user.brew-maint.plist"
+# Config first: it needs nothing installed below, so a download that fails further down still
+# leaves a working shell and git.
+echo "==> Putting config in place..."
+bash "$DOTFILES_DIR/install/config.sh"
 
-# --------------------------------------
-# 1. Xcode Command Line Tools
-# --------------------------------------
-echo "==> Installing Xcode CLI tools..."
-if ! xcode-select -p >/dev/null 2>&1; then
-  xcode-select --install || true
-fi
-
-# --------------------------------------
-# 2. Homebrew
-# --------------------------------------
 echo "==> Installing Homebrew..."
 if ! command -v brew >/dev/null 2>&1; then
   /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
@@ -79,10 +63,8 @@ eval "$(/opt/homebrew/bin/brew shellenv)"
 echo "==> Updating Homebrew..."
 brew update
 
-# --------------------------------------
-# 3. TouchID for sudo (survives macOS updates via sudo_local)
-# --------------------------------------
 echo "==> Enabling TouchID for sudo..."
+# sudo_local survives macOS updates
 SUDO_LOCAL="/etc/pam.d/sudo_local"
 if ! grep -q "pam_tid" "$SUDO_LOCAL" 2>/dev/null; then
   sudo tee "$SUDO_LOCAL" >/dev/null <<'PAM'
@@ -94,28 +76,14 @@ else
   echo "TouchID sudo already configured."
 fi
 
-# --------------------------------------
-# 4. Install packages from Brewfile
-# --------------------------------------
 echo "==> Installing packages from Brewfile..."
-brew bundle --file="$BREWFILE" --force
+brew bundle --file="$DOTFILES_DIR/homebrew/Brewfile" --force
 
-# --------------------------------------
-# 5. Config (shell, git, mise, Neovim, Ghostty, Zed), then the tools it lists
-# --------------------------------------
-echo "==> Putting config in place..."
-bash "$DOTFILES_DIR/install/config.sh"
 install_tools
 
-# --------------------------------------
-# 6. Apply macOS defaults
-# --------------------------------------
-echo "==> Applying macOS defaults..."
-bash "$MACOS_SCRIPT"
+bash "$DOTFILES_DIR/install/macos.sh"
 
-# --------------------------------------
-# 7. LaunchAgents (Homebrew auto-update, Caps Lock → Control)
-# --------------------------------------
+# LaunchAgents: the nightly update, and Caps Lock as Control
 install_agent() {
   local label dest
   label="$(basename "$1" .plist)"
@@ -129,21 +97,14 @@ install_agent() {
 
 echo "==> Installing LaunchAgents..."
 mkdir -p ~/Library/LaunchAgents
-install_agent "$BREW_PLIST"
+install_agent "$DOTFILES_DIR/install/com.user.brew-maint.plist"
 install_agent "$DOTFILES_DIR/install/com.user.keyremap.plist"
 
-# --------------------------------------
-# 8. Start services
-# --------------------------------------
 echo "==> Starting Syncthing..."
 brew services start syncthing 2>/dev/null || true
 
-# --------------------------------------
-# 9. omp, with its own installer (the one agent CLI this setup installs)
-# --------------------------------------
 echo "==> Installing omp..."
 bash "$DOTFILES_DIR/install/omp.sh"
 
-# --------------------------------------
 echo
 echo "Install complete! Restart for all changes to take effect."

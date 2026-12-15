@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# Interactive layer for bash: prompt, history, fuzzy history search. It adds commands and
+# For interactive bash: prompt, history, fuzzy history search. It adds commands and
 # never changes what a standard command does. Sourced from ~/.bashrc (see install/config.sh).
 
 case $- in
@@ -7,7 +7,10 @@ case $- in
   *) return 0 ;;
 esac
 
-# History: long, timestamped, deduplicated, shared between sessions
+# History: long, timestamped, deduplicated, written after every command. In its own file:
+# Debian's stock ~/.bashrc sets HISTFILESIZE=2000 before this runs, and bash cuts
+# ~/.bash_history down to that the moment it is set.
+HISTFILE=$HOME/.bash_history_long
 HISTSIZE=200000
 HISTFILESIZE=200000
 HISTCONTROL=ignoreboth:erasedups

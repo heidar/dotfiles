@@ -1,8 +1,6 @@
 -- No plugins and nothing to download: Neovim starts offline. Colours are the terminal's own
 -- 16-colour palette, so they follow its theme.
 
-vim.g.mapleader = " "
-
 vim.opt.termguicolors = false
 vim.cmd.colorscheme("vim")
 

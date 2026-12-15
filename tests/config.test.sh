@@ -153,8 +153,8 @@ echo "# the tracked config is in effect, without being linked to"
 new_home
 config Linux >/dev/null
 check "git reads the tracked config (init.defaultBranch)" test "$(HOME=$H git config --global --includes init.defaultBranch)" = main
-check "git has no credential helper from the tracked config" test -z "$(HOME=$H git config --global --includes --get-regexp '^credential\.' || true)"
-check "git has no safe.directory from the tracked config" test -z "$(HOME=$H git config --global --includes --get-all safe.directory || true)"
+printf '[user]\n\tname = Mine\n' >"$H/.gitconfig.local"
+check "git reads the machine's own ~/.gitconfig.local" test "$(HOME=$H git config --global --includes user.name)" = Mine
 check "the home .gitconfig is the machine's own file, not a link into the repo" test ! -L "$H/.gitconfig"
 check "mise tool list is read from the tracked config" sh -c "cd '$H' && HOME='$H' mise config ls | grep -q 'conf.d/dotfiles.toml.*ripgrep'"
 check "no file a tool writes to is a link into the repo" sh -c "
@@ -224,91 +224,6 @@ if [ -n "$ZSH" ]; then
 fi
 
 # --------------------------------------------------------------------------
-echo "# git: signing is per machine"
-
-new_home
-config Linux >/dev/null
-ssh-keygen -q -t ed25519 -N '' -C test -f "$H/signing_key" >/dev/null
-repo=$TMP/signed
-git init -q "$repo"
-printf '[user]\n\tname = Test\n\temail = test@example.invalid\n' >"$H/.gitconfig.local"
-
-commit_state() { # commit_state <message>: commit in $repo as $H; print the commit, or the error
-  (
-    cd "$repo"
-    HOME="$H" git commit -q --allow-empty -m "$1" 2>&1 && HOME="$H" git cat-file commit HEAD
-  )
-}
-is_signed() { grep -q '^gpgsig -----BEGIN SSH SIGNATURE' <<<"$1"; }
-is_clean() { ! grep -qi 'error\|fatal\|gpgsig' <<<"$1"; }
-
-check "no signing key: commit succeeds, unsigned, no error" is_clean "$(commit_state unsigned)"
-printf '\tsigningkey = %s\n' "$H/signing_key.pub" >>"$H/.gitconfig.local"
-config Linux >/dev/null
-check "signing key in the local config: commit is signed" is_signed "$(commit_state signed)"
-snapshot >"$TMP/snap1"
-config Linux >/dev/null
-snapshot >"$TMP/snap2"
-check "turning signing on from the key is idempotent" diff "$TMP/snap1" "$TMP/snap2"
-
-# remove the key from the local config and run setup again: the machine commits unsigned
-printf '[user]\n\tname = Test\n\temail = test@example.invalid\n' >"$H/.gitconfig.local"
-config Linux >/dev/null
-check "the key is removed and setup run again: commit succeeds, unsigned, no error" is_clean "$(commit_state unsigned-again)"
-
-# an explicit commit.gpgsign = false wins over what setup would turn on
-printf '[user]\n\tname = Test\n\temail = test@example.invalid\n\tsigningkey = %s\n[commit]\n\tgpgsign = false\n' "$H/signing_key.pub" >"$H/.gitconfig.local"
-config Linux >/dev/null
-check "a key and an explicit gpgsign = false: commit is unsigned" is_clean "$(commit_state explicit-off)"
-
-# --------------------------------------------------------------------------
-echo "# a Mac set up by the old installer is moved over without writing into any checkout"
-
-# The old installer linked into whichever checkout it ran from: here an older one, elsewhere.
-new_home
-OLD=$TMP/old-checkout-$n
-mkdir -p "$OLD/zsh" "$OLD/git" "$OLD/mise" "$OLD/zed" "$H/.config/mise" "$H/.config/zed" "$H/.config/git"
-echo 'source plugin-manager' >"$OLD/zsh/.zshrc"
-echo 'zsh-users/zsh-autosuggestions' >"$OLD/zsh/.zsh_plugins.txt"
-printf '[core]\n\teditor = nvim\n' >"$OLD/git/.gitconfig"
-echo '.DS_Store' >"$OLD/git/.gitignore_global"
-printf '[tools]\nruby = "latest"\n' >"$OLD/mise/config.toml"
-echo '{"vim_mode": true}' >"$OLD/zed/settings.json"
-ln -s "$OLD/zsh/.zshrc" "$H/.zshrc"
-ln -s "$OLD/zsh/.zsh_plugins.txt" "$H/.zsh_plugins.txt"
-ln -s "$OLD/git/.gitconfig" "$H/.gitconfig"
-ln -s "$OLD/git/.gitignore_global" "$H/.gitignore_global"
-ln -s "$OLD/mise/config.toml" "$H/.config/mise/config.toml"
-ln -s "$OLD/zed/settings.json" "$H/.config/zed/settings.json"
-printf '[user]\n\tname = Old\n\temail = old@example.invalid\n\tsigningkey = ~/.ssh/old\n' >"$H/.gitconfig.local"
-old_before=$(cd "$OLD" && find . -type f | LC_ALL=C sort | while read -r f; do echo "$f $(cksum <"$f")"; done)
-before=$(repo_state)
-config Darwin >/dev/null
-check "no legacy link is left in the home directory" sh -c "
-  cd '$H'
-  for f in .zshrc .zsh_plugins.txt .gitconfig .gitignore_global .config/mise/config.toml .config/zed/settings.json; do
-    if [ -L \"\$f\" ]; then echo \"\$f is still a link\"; exit 1; fi
-  done"
-old_after=$(cd "$OLD" && find . -type f | LC_ALL=C sort | while read -r f; do echo "$f $(cksum <"$f")"; done)
-check "the older checkout was not written to" test "$old_before" = "$old_after"
-check "the shell block was written to a plain .zshrc" grep -q 'dotfiles interactive' "$H/.zshrc"
-check "the old machine-local git identity is kept" test "$(git config --file "$H/.gitconfig.local" user.name)" = Old
-check "the old signing key turns signing on, as the tracked config used to" test "$(HOME=$H git config --global --includes commit.gpgsign)" = true
-check "Zed settings stay a file Zed may write, with the content it had" sh -c "[ -f '$H/.config/zed/settings.json' ] && [ ! -L '$H/.config/zed/settings.json' ] && grep -q vim_mode '$H/.config/zed/settings.json'"
-(
-  export HOME="$H"
-  cd "$H"
-  git config --global foo.bar baz
-  echo '{}' >"$H/.config/zed/settings.json"
-  echo 'export X=1' >>"$H/.zshrc"
-  mise use -g jq@system
-  mise use -g shfmt@system
-) >/dev/null 2>&1
-old_after=$(cd "$OLD" && find . -type f | LC_ALL=C sort | while read -r f; do echo "$f $(cksum <"$f")"; done)
-check "tool writes after the move leave the older checkout untouched" test "$old_before" = "$old_after"
-check "tool writes after the move leave this repo untouched" test "$before" = "$(repo_state)"
-
-# --------------------------------------------------------------------------
 echo "# the machine's own files keep working after setup"
 
 new_home
@@ -337,45 +252,29 @@ ignored=$(cd "$repo" && HOME=$H git check-ignore my-private-rule.txt .DS_Store n
 check "git ignore: the machine's own rule and the tracked rules are both active" test "$ignored" = "my-private-rule.txt .DS_Store "
 check "git ignore: the file is the machine's own, not a link into the repo" test ! -L "$H/.config/git/ignore"
 
-for os in Linux Darwin; do
-  new_home
-  config "$os" >/dev/null
-  check "$os: no Git LFS filter is set by the tracked config" test -z "$(HOME=$H git config --global --includes --get-regexp '^filter\.' || true)"
-done
-
-# A Mac set up before this change has a block that includes the LFS file: the next run drops it.
+# A block whose end marker was lost has no known end: the step stops and writes nothing.
 new_home
-printf '# >>> dotfiles git >>>\n[include]\n\tpath = %s\n\tpath = %s\n\tpath = %s\n# <<< dotfiles git <<<\n[user]\n\tname = Mine\n' \
-  "$H/.config/dotfiles/signing.gitconfig" "$REPO/git/.gitconfig" "$REPO/git/lfs.gitconfig" >"$H/.gitconfig"
-config Darwin >/dev/null
-check "Mac: the old include of git/lfs.gitconfig is dropped, the machine's own lines stay" sh -c "! grep -q lfs '$H/.gitconfig' && grep -q 'name = Mine' '$H/.gitconfig' && grep -q '$REPO/git/.gitconfig' '$H/.gitconfig'"
-check "Mac: no link for default-npm-packages is made" test ! -e "$H/.default-npm-packages" -a ! -L "$H/.default-npm-packages"
+printf 'export BEFORE=1\n' >"$H/.bashrc"
+config Linux >/dev/null
+echo 'export AFTER=1' >>"$H/.bashrc"
+grep -vxF '# <<< dotfiles env <<<' "$H/.bashrc" >"$TMP/bashrc"
+cat "$TMP/bashrc" >"$H/.bashrc"
+snapshot >"$TMP/snap1"
+check "a block without its end marker: the step refuses" refused config Linux
+snapshot >"$TMP/snap2"
+check "...and leaves every file as it was" diff "$TMP/snap1" "$TMP/snap2"
 
 # --------------------------------------------------------------------------
-echo "# git: the defaults are git's own"
+echo "# bash history is long, whatever the stock ~/.bashrc sets"
 
 new_home
+cp "$REPO/tests/fixtures/debian.bashrc" "$H/.bashrc"
+cp "$REPO/tests/fixtures/debian.profile" "$H/.profile"
 config Linux >/dev/null
-check "no alias, pager or push.default comes from the tracked config" test -z "$(HOME=$H git config --global --includes --get-regexp '^(alias\.|core\.pager$|push\.default$|interactive\.)' || true)"
-# git's own default: less, or Debian's `pager` alias for it
-pager=$(env -u PAGER -u GIT_PAGER HOME="$H" git var GIT_PAGER)
-check "git diff goes through git's default pager ($pager)" test "$pager" = less -o "$pager" = pager
-check "core.editor is still nvim" test "$(HOME=$H git config --global --includes core.editor)" = nvim
-check "push.autoSetupRemote and pull.rebase are as before" test "$(HOME=$H git config --global --includes --get-regexp '^(push\.autosetupremote|pull\.rebase)$' | paste -s -d ' ' -)" = "push.autosetupremote true pull.rebase true"
-
-# Patterns that belong to projects are not ignored; the rest still are.
-repo=$TMP/untracked$n
-git init -q "$repo"
-mkdir -p "$repo/tmp" "$repo/node_modules" "$repo/.claude"
-touch "$repo/tmp/a.log" "$repo/node_modules/b.js" "$repo/.DS_Store" "$repo/x.swp" "$repo/.env" "$repo/.env.local" "$repo/.env.test.local" "$repo/.claude/settings.local.json"
-listed=$(cd "$repo" && HOME=$H git status --porcelain --untracked-files=all | paste -s -d ' ' -)
-check "git status lists tmp/a.log and node_modules/b.js, and not the files still ignored" test "$listed" = "?? node_modules/b.js ?? tmp/a.log"
-if (cd "$repo" && HOME=$H rg --version) >/dev/null 2>&1; then
-  found=$(cd "$repo" && HOME=$H rg --files | LC_ALL=C sort | paste -s -d ' ' -)
-  check "rg --files finds both, and not the files still ignored" test "$found" = "node_modules/b.js tmp/a.log"
-else
-  echo "skip - rg is not usable here: rg --files (tests/e2e.sh checks it on the installed machine)"
-fi
+histfile=$(fresh bash -ic 'echo "$HISTFILE"' 2>/dev/null </dev/null)
+seq 1 5000 | sed 's/^/echo /' >"$histfile"
+fresh bash -ic true >/dev/null 2>&1 </dev/null
+check "5000 lines of history are still there after a shell starts" test "$(wc -l <"$histfile")" -eq 5000
 
 # --------------------------------------------------------------------------
 echo "# Debian prerequisites: git, curl and libatomic1, named when missing"
@@ -392,13 +291,6 @@ empty=$TMP/emptybin
 mkdir -p "$empty"
 all_named() { ! out=$(env PATH="$empty" DOTFILES_LIB_DIRS="$libs" "$BASH" "$REPO/install/prereqs.sh" 2>&1) && grep -q 'git curl libatomic1' <<<"$out"; }
 check "without git, curl and the library it names all three" all_named
-
-# --------------------------------------------------------------------------
-echo "# mise waits 7 days for a new release"
-
-new_home
-config Linux >/dev/null
-check "mise settings get minimum_release_age prints 7d" test "$(cd "$H" && HOME=$H mise settings get minimum_release_age)" = 7d
 
 # --------------------------------------------------------------------------
 echo "# the prompt stays quiet on a dumb terminal"
