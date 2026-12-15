@@ -17,7 +17,7 @@ Per-machine git identity and the signing key are in `~/.gitconfig.local`, which 
 
 ## Shell
 
-zsh, set up in `zsh/.zshrc`. That one file holds the environment (Homebrew, mise, PATH) and the interactive setup (prompt, plugins, aliases, fzf, zoxide), so only an interactive zsh gets either.
+zsh, set up in `zsh/.zshrc`. That one file holds the environment (Homebrew, mise, PATH) and the interactive setup (prompt, plugins, aliases, fzf), so only an interactive zsh gets either.
 
 ## External services
 
@@ -25,4 +25,3 @@ zsh, set up in `zsh/.zshrc`. That one file holds the environment (Homebrew, mise
 - mise: downloads runtimes.
 - GitHub: hosts the repo; `gh` is git's credential helper.
 - claude.ai: the Claude Code installer.
-- lazy.nvim and antidote: fetch Neovim and zsh plugins from GitHub on first use.

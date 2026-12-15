@@ -1,0 +1,58 @@
+name: check
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+env:
+  # Lets mise download tool releases without GitHub's anonymous rate limit.
+  GITHUB_TOKEN: ${{ github.token }}
+
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Install mise
+        run: |
+          curl -fsSL https://mise.run | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Check
+        run: ./check.sh
+
+  # The Debian setup end to end: one command, as a normal user with no sudo, on a fresh
+  # Debian 13 that has only git and curl (plus an ssh server to test against).
+  debian:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    container: debian:13
+    steps:
+      - name: Prerequisites
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends git curl ca-certificates openssh-server openssh-client >/dev/null
+          useradd -m -s /bin/bash dev
+          usermod -p '*' dev
+          ssh-keygen -A >/dev/null
+          mkdir -p /run/sshd
+          su dev -c 'mkdir -p ~/.ssh && ssh-keygen -q -t ed25519 -N "" -f ~/.ssh/id_ed25519 && cp ~/.ssh/id_ed25519.pub ~/.ssh/authorized_keys'
+          /usr/sbin/sshd
+      - uses: actions/checkout@v4
+      - name: Set up
+        run: |
+          cp -a "$GITHUB_WORKSPACE" ~dev/dotfiles
+          chown -R dev ~dev/dotfiles
+          su - dev -c "export GITHUB_TOKEN='$GITHUB_TOKEN'; cd ~/dotfiles && ./install.sh"
+      - name: Check the result
+        run: su - dev -c 'cd ~/dotfiles && E2E_SSH=1 tests/e2e.sh'

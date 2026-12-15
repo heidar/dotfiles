@@ -4,19 +4,29 @@ What it is and how it is built: `docs/PRODUCT.md`, `docs/ARCHITECTURE.md`.
 
 ## Run
 
-On a Mac (Apple Silicon), signed in to the App Store: `./install.sh`. It asks for sudo, changes system settings and restarts Finder and the Dock. It does not run on Linux.
+- On a Mac (Apple Silicon), signed in to the App Store: `./install.sh`. It asks for sudo, changes system settings and restarts Finder and the Dock.
+- On Debian 13 with `git` and `curl`: `./install.sh`. It needs no sudo and installs no apps; it sets up the base and interactive layers for the current user.
+- Config only, on either system (no sudo, no prompt, no installs, safe to repeat): `install/config.sh`.
+
+Never run either against a home directory you care about just to try it. Use a throwaway home: `HOME=$(mktemp -d) install/config.sh`.
 
 ## Test
 
-There is no test suite and no CI. The only check is syntax:
+One command lints every shell script, checks the tracked files, tests the config-only step against temporary home directories and scans the history for secrets. It needs only `git` and `mise`; the linters and the scanner (`mise.toml`) are installed on first use. It runs on Linux and macOS, and in CI on every pull request.
 
 ```sh
-bash -n install.sh && bash -n install/macos.sh
+./check.sh
 ```
+
+`tests/e2e.sh` checks a machine that `./install.sh` has already set up (tools on PATH for a login shell and `ssh`, Ctrl-R, the prompt, Neovim offline). CI runs it on a fresh Debian 13.
 
 ## Review
 
-A change is reviewed by running `./install.sh` on a Mac and looking at the result: the symlink, the installed package, the changed setting. There is no sample data and no login. The repo is public: no secret, token, private hostname or private project name goes in a tracked file.
+- Run `./check.sh`; it needs no login and no sample data.
+- Debian: in a throwaway Debian 13 (a container is enough) with `git` and `curl`, run `./install.sh` as a normal user, then `tests/e2e.sh`.
+- Mac: run `./install.sh` and look at the result: the installed apps, the changed setting, `~/.zshrc`, the loaded LaunchAgents.
+
+The repo is public: no secret, token, private hostname or private project name goes in a tracked file.
 
 ## Supercharge
 

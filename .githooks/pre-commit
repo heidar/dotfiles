@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Refuses a commit that adds something shaped like a token or private key.
+# Enabled for this clone by install/config.sh (core.hooksPath).
+set -euo pipefail
+
+cd "$(git rev-parse --show-toplevel)"
+scan=(gitleaks git --staged --redact --no-banner --verbose)
+
+if command -v gitleaks >/dev/null 2>&1; then
+  exec "${scan[@]}"
+elif command -v mise >/dev/null 2>&1; then
+  # This repo's mise.toml is trusted: running its hook already means trusting the repo.
+  MISE_TRUSTED_CONFIG_PATHS="$PWD" exec mise exec gitleaks -- "${scan[@]}"
+fi
+
+echo "pre-commit: gitleaks is not available, so the commit cannot be checked for secrets." >&2
+echo "Install mise, then run ./check.sh once (it installs gitleaks), and commit again." >&2
+exit 1
