@@ -44,7 +44,8 @@ The setup is three layers:
 
 ### Debian
 
-- On a fresh Debian 13 with `git` and `curl`, cloning the repo and running one command sets up the base and interactive layers. It needs no sudo.
+- On a fresh Debian 13 with `git`, `curl` and `libatomic1`, cloning the repo and running one command sets up the base and interactive layers. It needs no sudo.
+- Without `libatomic1`, that command stops early and names the package to install.
 - No app, macOS setting or personal service is installed there.
 - The login shell is still bash.
 
@@ -94,6 +95,7 @@ The setup is three layers:
 - **`direnv` goes.** No `.envrc` was found on the Debian machine, and mise already loads env files. Unchecked on the Mac.
 - **Signing is per machine.** The tracked git config no longer forces it; a machine turns it on in its local config beside its key. The Mac keeps signing with its signing-only key, as today. A new Linux machine works at once, unsigned, and can be given a key later.
 - **`uv` is added** to the machine-wide list, as the way to run a Python script with its dependencies.
+- **Node is 26, the current release.** Its official Linux build needs the system library `libatomic1`, which a minimal Debian lacks. That package is a prerequisite beside `git` and `curl`, installed by hand with apt before the setup runs; the setup itself still uses no sudo.
 - **Terraform and the AWS CLI leave the machine-wide list** for the projects that use them. A machine that wants either everywhere adds it to its own untracked tool list.
 - **The npm packages installed with Node (one coding agent today) stay Mac only**, as now. Which agents go on which machine is the agent-tooling feature's question, not this one's.
 - **`ffmpeg` and `imagemagick` go.** Nothing needs them now. They are system packages, so a project that comes to need one says so in its own setup and it is installed on that machine then.
