@@ -23,6 +23,7 @@ Removed is exactly the list under "Removed, exactly" below. Anything not on it s
 - **Lines that do nothing** go from the git, Ghostty, Zed and bash config.
 - **Updates.** The Debian machine updates its tools every night, as the Mac does.
 - **Docs.** How config reaches a machine is explained in one place.
+- **CI.** The repo has no CI. `./check.sh` and `tests/e2e.sh` are run by hand.
 
 ## Removed, exactly
 
@@ -43,6 +44,7 @@ The builder removes these and nothing else. A line not named here stays, unchang
 | `mise/default-npm-packages`, and its link in `install/config.sh` | The whole file (it names pi) | A fresh Mac gets no pi. |
 | `git/.gitignore_global` | `.AppleDouble`, `.zed/`, `*.swo`, `*.log`, `tmp/`, `node_modules/` | Those files show in `git status`, and `rg` and `fd` find them, unless the project ignores them itself. |
 | `zed/settings.json` | The `dock` setting of `project_panel`, `outline_panel`, `collaboration_panel`, `git_panel` and `agent` | On a Mac with no Zed settings yet, the panels sit where Zed puts them by default. |
+| `.github/workflows/check.yml`, and the `ci_budget` line in `AGENTS.md` | The whole file | Nothing runs on GitHub for a pull request. `./check.sh` and `tests/e2e.sh` are run by hand. |
 
 ### No visible effect
 
@@ -104,7 +106,8 @@ The builder removes these and nothing else. A line not named here stays, unchang
 - How config reaches a machine is explained once, in `docs/ARCHITECTURE.md`. `AGENTS.md` keeps the rule in one sentence and points there.
 - `docs/ARCHITECTURE.md` says why omp is not in the tool list.
 - `README.md`, `AGENTS.md`, `docs/PRODUCT.md` and `docs/ARCHITECTURE.md` describe nothing that no longer exists.
-- `./check.sh` passes on both systems, and CI still finishes within 5 minutes, including the fresh-Debian install.
+- `./check.sh` passes on both systems.
+- The repo has no CI: no workflow file is tracked, and no doc says CI runs anything.
 
 ### Existing machines
 
