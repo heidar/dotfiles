@@ -46,40 +46,51 @@ ci_budget: 5m
 
 ```
 dotfiles/
+├── .githooks/      # pre-commit, commit-msg: refuse secrets (install/hooks.sh turns them on)
+├── .github/        # workflows/check.yml (CI)
 ├── docs/           # PRODUCT, ARCHITECTURE, features/ (specs), adr/
-├── ghostty/        # config
-├── git/            # .gitconfig, .gitignore_global
-├── homebrew/       # Brewfile
-├── install/        # macos.sh, LaunchAgent plists
-├── mise/           # config.toml (global tool versions)
+├── ghostty/        # config (Mac)
+├── git/            # .gitconfig, .gitignore_global, lfs.gitconfig (Mac)
+├── homebrew/       # Brewfile (Mac-only packages and apps)
+├── install/        # config.sh, prereqs.sh, hooks.sh, macos.sh, hostname.sh, LaunchAgent plists
+├── mise/           # global.toml (machine-wide tools), default-npm-packages (Mac)
 ├── nvim/           # init.lua
-├── zed/            # settings.json
-├── zsh/            # .zshrc, .zsh_plugins.txt
-└── install.sh      # idempotent bootstrap script
+├── shell/          # env.sh (base), interactive.bash, interactive.zsh
+├── tests/          # static, config and end-to-end tests, run by check.sh and CI
+├── zed/            # settings.json (Mac)
+├── check.sh        # the one check command
+├── install.sh      # idempotent bootstrap script
+└── mise.toml       # tools this repo's checks use
 ```
 
-## Symlink pattern
+## Layers
 
-Each tool's config lives in its own directory in this repo and is symlinked into place by `install.sh`. Example:
+Base and interactive go on every machine; workstation is Mac only. `docs/ARCHITECTURE.md` lists the files of each. The interactive layer adds commands and never changes a standard one: no alias on anything but a colour flag for `ls`.
 
-```sh
-ln -sf "$DOTFILES_DIR/nvim/init.lua" ~/.config/nvim/init.lua
-```
+## How config reaches a machine
 
-`install.sh` uses `ln -sf` throughout, so re-running it is safe.
+`install/config.sh` is the only place that links or includes config. Nothing a tool writes may land in this repo, so:
+
+- A file a tool writes to (`~/.gitconfig`, the shell's rc files, mise's `config.toml`) is never a link into the repo. It stays the machine's own, and `install/config.sh` keeps a marked `dotfiles` block in it that includes or sources the tracked file.
+- A file no tool writes to (`nvim/init.lua`, `ghostty/config`) is linked.
+- A file the tool rewrites wholesale (Zed's settings) is copied once.
+
+A machine's own differences go in untracked files, never in the repo: `~/.gitconfig.local` (identity, signing key), the rc files outside the marked blocks, `~/.config/mise/config.toml` (extra tools), `~/.config/dotfiles/local.env` (the Mac's hostname).
 
 ## Adding a new tool
 
-1. Create a directory for the tool (e.g. `starship/`)
-2. Add the config file(s) there
-3. Add a `ln -sf` line in the **Symlink dotfiles** section of `install.sh`
-4. If it needs a Homebrew package, add it to `homebrew/Brewfile`
+1. A command-line tool every machine needs: one line in `mise/global.toml`. A tool only some projects need belongs in those projects' own mise config, not here.
+2. A Mac app or Mac-only package: `homebrew/Brewfile`. A tool is never in both lists.
+3. If it has config, add a directory for it and a line in `install/config.sh`, following the rule above for links, blocks and copies.
+4. Run `./check.sh`.
 
-## mise (runtime versions)
+## mise (tools and runtime versions)
 
-Global tool versions are declared in `mise/config.toml`, symlinked to `~/.config/mise/config.toml`. Edit that file to add or change versions — no imperative `mise use` commands needed.
+The machine-wide list is `mise/global.toml` (ADR 0001). `install/config.sh` copies it to `~/.config/mise/conf.d/dotfiles.toml`; the machine's own `~/.config/mise/config.toml` wins over it. Edit the tracked file to add or change versions. `mise use -g` on a machine edits that machine's files only, and its change to a tool the tracked list already names is overwritten on the next run.
 
-Global npm packages to install alongside Node are declared in `mise/default-npm-packages`, symlinked to `~/.default-npm-packages` (a file mise reads automatically when installing/using node, one package per line).
+The file is not named `mise/config.toml` because mise would load that as this repo's project config. The repo's own project config is `mise.toml`: the linters and the secret scanner `./check.sh` uses.
+
+Global npm packages to install alongside Node are declared in `mise/default-npm-packages`, symlinked to `~/.default-npm-packages` on the Mac only (a file mise reads automatically when installing/using node, one package per line).
 
 ## Homebrew
 

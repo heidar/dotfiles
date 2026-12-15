@@ -1,6 +1,6 @@
 # Product
 
-Personal dotfiles: one command turns a fresh Mac into a set-up workstation, and keeps it that way when run again.
+Personal dotfiles: one command sets up a Mac workstation or a Debian machine, and keeps it that way when run again.
 
 ## For whom
 
@@ -8,17 +8,31 @@ One person, and the coding agents working on that person's machines. Agents read
 
 ## What it does
 
-- Installs command-line tools and apps with Homebrew, and language runtimes with mise.
-- Puts each tool's config in place: zsh, git, Neovim, Ghostty, Zed, mise.
-- Applies macOS settings, Touch ID for sudo and Caps Lock as Control.
-- Updates Homebrew and mise packages every night.
+The setup is three layers:
+
+| Layer | Machines | Holds |
+|---|---|---|
+| Base | Every machine | Environment, git config, Node, Python, core command-line tools |
+| Interactive | Every machine | Prompt, fuzzy history search, history, editor config |
+| Workstation | Mac only | Apps, macOS settings, LaunchAgents, Touch ID, hostname |
+
+- Installs the same command-line tools and language runtimes on both systems with mise, and puts them on the PATH of every kind of shell.
+- Gives an interactive shell a prompt, history and fuzzy search, without changing what any standard command does.
+- On the Mac, installs apps with Homebrew, applies macOS settings, Touch ID for sudo and Caps Lock as Control, and updates packages every night.
+- Keeps each machine's differences in untracked local files, so nothing a tool writes lands in this public repo.
+- Checks itself with one command, `./check.sh`, which CI runs on every pull request.
 
 ## Core flows
 
 - **New Mac.** Clone, run `./install.sh`, work through `MANUAL_SETUP.md`, restart.
-- **Change a setting.** Edit the file in the repo. A symlinked config takes effect at once; anything else needs `./install.sh` again.
-- **Add a tool.** Add its config folder, a symlink line in `install.sh` and, if needed, a line in `homebrew/Brewfile`.
+- **New Debian machine.** Install `git`, `curl` and `libatomic1`, clone, run `./install.sh`. No sudo, nothing personal; every Debian machine gets the same.
+- **Change a setting.** Edit the file in the repo. Shell, git and Neovim config take effect in the next shell or command; a change to the tool list or to anything Mac-only needs `./install.sh` again.
+- **A setting for one machine only.** Put it in that machine's local files: `~/.gitconfig.local`, the shell's rc file, `~/.config/mise/config.toml`, `~/.config/dotfiles/local.env`.
+- **Add a tool.** One line in `mise/global.toml` if every machine needs it. A tool only some projects need is declared by those projects. Mac-only apps go in `homebrew/Brewfile`.
+- **Check a change.** Run `./check.sh`.
 
 ## Limits today
 
-Mac only. A Linux machine is set up by hand.
+- Linux means Debian 13, without desktop apps and without anything that needs sudo. `libatomic1` is installed by hand first.
+- Each system keeps its default shell: zsh on the Mac, bash on Debian. Suggestions as you type and syntax colours are on the Mac only.
+- The nightly update and the npm packages installed with Node are Mac only.
