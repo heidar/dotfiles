@@ -1,6 +1,6 @@
 # 0001: A smaller setup that works on Mac and Debian, for people and agents
 
-Issue: <link, once it exists>
+Issue: https://github.com/heidar/dotfiles/issues/1
 
 ## Why
 
