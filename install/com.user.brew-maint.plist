@@ -17,7 +17,6 @@
       brew upgrade
       brew cleanup
       mise upgrade
-      source "$HOMEBREW_PREFIX/opt/antidote/share/antidote/antidote.zsh" &amp;&amp; antidote update
     </string>
   </array>
   <key>StartCalendarInterval</key>

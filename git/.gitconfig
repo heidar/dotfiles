@@ -1,6 +1,5 @@
 [core]
     editor = nvim
-    excludesfile = ~/.gitignore_global
     pager = delta
 
 [interactive]
@@ -9,6 +8,7 @@
 [delta]
     navigate = true
     line-numbers = true
+    syntax-theme = ansi
 
 [init]
     defaultBranch = main
@@ -18,12 +18,6 @@
 
 [diff]
     colorMoved = default
-
-[filter "lfs"]
-    clean = git-lfs clean -- %f
-    smudge = git-lfs smudge -- %f
-    process = git-lfs filter-process
-    required = true
 
 [alias]
     st = status
@@ -47,25 +41,13 @@
 [fetch]
     prune = true
 
-[commit]
-    gpgsign = true
-
 [gpg]
     format = ssh
 
 [gpg "ssh"]
     allowedSignersFile = ~/.ssh/allowed_signers   # lets `git log --show-signature` verify
 
+# The machine's own identity and signing key (untracked). A machine that names a signing key
+# there signs its commits; install/config.sh turns that on beside the key.
 [include]
-    path = ~/.gitconfig.local   # contains user, signingkey
-
-[user]
-    # leave empty here; filled in local config
-[credential "https://github.com"]
-	helper = 
-	helper = !/opt/homebrew/bin/gh auth git-credential
-[credential "https://gist.github.com"]
-	helper = 
-	helper = !/opt/homebrew/bin/gh auth git-credential
-[safe]
-	directory = /Users/heidar/actions-runner/baby-app/_work/baby-app/baby-app
+    path = ~/.gitconfig.local

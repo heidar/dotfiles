@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Refuses a commit that adds something shaped like a token or private key to a file.
+# The message is checked by commit-msg. Turned on per clone by install/hooks.sh.
+set -euo pipefail
+
+exec "$(dirname "${BASH_SOURCE[0]}")/run-gitleaks" git --staged --redact --no-banner --verbose

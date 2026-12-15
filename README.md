@@ -24,7 +24,7 @@ cd ~/Code/heidar/dotfiles
 - **mise** config symlinked to `~/.config/mise/config.toml` (node, python, ruby, terraform, awscli)
 - **macOS defaults** from `install/macos.sh`
 - **Caps Lock → Control** remapped via a LaunchAgent (persists across reboots)
-- **Automatic Homebrew updates** via a LaunchAgent (daily 03:00: brew, mise, antidote; log in `~/Library/Logs/brew-maint.log`)
+- **Automatic Homebrew updates** via a LaunchAgent (daily 03:00: brew, mise; log in `~/Library/Logs/brew-maint.log`)
 - **Claude Code** installed to `~/.local/bin/claude` (requires Tailscale)
 - **Symlinks**: `~/.zshrc`, `~/.zsh_plugins.txt`, `~/.gitconfig`, `~/.gitignore_global`, `~/.config/nvim/init.lua`, `~/.config/mise/config.toml`, `~/.default-npm-packages`, `~/.config/ghostty/config`, `~/.config/zed/settings.json`
 

@@ -7,7 +7,7 @@ echo "==> Applying macOS defaults..."
 # FileVault check
 ##############################
 echo "  -> Checking FileVault..."
-fdesetup status | grep -q "FileVault is On" || echo "WARNING: FileVault is OFF — enable it in System Settings → Privacy & Security"
+[[ "$(fdesetup status)" == *"FileVault is On"* ]] || echo "WARNING: FileVault is OFF — enable it in System Settings → Privacy & Security"
 
 ##############################
 # Appearance
@@ -32,15 +32,15 @@ defaults write NSGlobalDomain com.apple.scrollwheel.scaling -float 2.5
 echo "  -> Dock & desktop..."
 defaults write com.apple.dock autohide -bool true
 defaults write com.apple.dock tilesize -int 36
-defaults write com.apple.dock show-recents -bool false       # no suggested/recent apps
+defaults write com.apple.dock show-recents -bool false # no suggested/recent apps
 defaults write com.apple.dock minimize-to-application -bool true
-defaults write com.apple.dock mru-spaces -bool false         # don't auto-rearrange spaces
+defaults write com.apple.dock mru-spaces -bool false # don't auto-rearrange spaces
 defaults write com.apple.WindowManager StandardHideWidgets -int 1
 defaults write com.apple.WindowManager HideWidgets -int 1
 defaults write com.apple.WindowManager StageManagerHideWidgets -int 1
 defaults write com.apple.WindowManager StandardHideDesktopIcons -bool true
 defaults write com.apple.WindowManager HideDesktop -bool true
-defaults write com.apple.WindowManager GloballyEnabled -bool false    # Stage Manager off
+defaults write com.apple.WindowManager GloballyEnabled -bool false # Stage Manager off
 defaults write com.apple.WindowManager EnableTiledWindowMargins -bool true
 defaults write com.apple.WindowManager EnableTilingByEdgeDrag -bool false
 defaults write com.apple.WindowManager EnableTopTilingByEdgeDrag -bool false
@@ -64,13 +64,9 @@ defaults write com.apple.screencapture type -string "png"
 defaults write com.apple.screencapture disable-shadow -bool true
 
 ##############################
-# Hostname
+# Hostname (only when ~/.config/dotfiles/local.env names one)
 ##############################
-echo "  -> Setting hostname..."
-sudo scutil --set ComputerName  "miso"
-sudo scutil --set HostName      "miso"
-sudo scutil --set LocalHostName "miso"
-sudo defaults write /Library/Preferences/SystemConfiguration/com.apple.smb.server NetBIOSName -string "miso"
+bash "$(dirname "${BASH_SOURCE[0]}")/hostname.sh"
 
 ##############################
 # Sharing & Connectivity
@@ -126,8 +122,8 @@ mkdir -p ~/Code ~/Archive
 ##############################
 # TextEdit is sandboxed: its prefs live in ~/Library/Containers, which macOS only lets
 # the terminal write with Full Disk Access. Skip (don't abort the script) without it.
-if defaults write com.apple.TextEdit RichText -int 0 2>/dev/null; then   # plain text by default
-  defaults write com.apple.TextEdit PlainTextEncoding -int 4             # UTF-8
+if defaults write com.apple.TextEdit RichText -int 0 2>/dev/null; then # plain text by default
+  defaults write com.apple.TextEdit PlainTextEncoding -int 4 # UTF-8
   defaults write com.apple.TextEdit PlainTextEncodingForWrite -int 4
   defaults write com.apple.TextEdit NSFixedPitchFont -string "Menlo-Regular"
   defaults write com.apple.TextEdit NSFixedPitchFontSize -int 13
