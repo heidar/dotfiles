@@ -22,7 +22,7 @@
 - `homebrew/Brewfile`: Mac-only packages and apps, and what mise cannot provide. Removing a line does not uninstall it.
 - `install/macos.sh`: macOS settings, power, firewall. Needs sudo. It calls `install/hostname.sh`, which sets the hostname only when `~/.config/dotfiles/local.env` names one.
 - `install/*.plist`: LaunchAgents, copied into `~/Library/LaunchAgents`: nightly package updates at 03:00, and the Caps Lock remap at login.
-- `install/dotfiles-update.service`, `install/dotfiles-update.timer`: Debian's nightly update at 03:00, a systemd user timer: `mise self-update`, then `mise upgrade` of the tools in `mise/global.toml` only (so nothing else, omp included, is upgraded), each failing alone, with the mise that was found at setup (`~/.config/dotfiles/update.env`, written by `install/nightly.sh`), appending to `~/.local/state/dotfiles/update.log`. It runs while the user is logged out only when lingering is on, which takes root (`loginctl enable-linger <user>`); `install.sh` says so when it is off. Neither this nor the Mac's job touches omp.
+- `install/dotfiles-update.service`, `install/dotfiles-update.timer`: Debian's nightly update at 03:00, a systemd user timer: `mise self-update`, then `mise upgrade`, as the Mac's job does, each failing alone, with the mise that was found at setup (`~/.config/dotfiles/update.env`, written by `install/nightly.sh`), appending to `~/.local/state/dotfiles/update.log`. It runs while the user is logged out only when lingering is on, which takes root (`loginctl enable-linger <user>`); `install.sh` says so when it is off. Neither this nor the Mac's job touches omp.
 - `check.sh`, `tests/`, `.githooks/`: the checks (below).
 
 ## How config reaches the machine

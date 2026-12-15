@@ -7,10 +7,9 @@ Type=oneshot
 StandardOutput=append:%h/.local/state/dotfiles/update.log
 StandardError=inherit
 Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
-# Written by install/nightly.sh: MISE_BIN, the mise this machine has, and TOOLS, the tools in
-# mise/global.toml. Only those are upgraded: omp, and anything else the machine has, are not touched.
+# Written by install/nightly.sh: MISE_BIN, the mise this machine has.
 EnvironmentFile=%h/.config/dotfiles/update.env
 # The steps are independent: one failing must not skip the next.
 ExecStart=/bin/date
 ExecStart=-/usr/bin/env ${MISE_BIN} self-update --yes
-ExecStart=-/usr/bin/env ${MISE_BIN} upgrade --yes $TOOLS
+ExecStart=-/usr/bin/env ${MISE_BIN} upgrade --yes

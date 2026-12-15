@@ -546,10 +546,7 @@ check "the service and the timer are in the user's systemd directory" sh -c "cmp
 check "the timer is enabled: linked into the user's timers.target.wants" test "$(readlink "$units/timers.target.wants/dotfiles-update.timer")" = "$units/dotfiles-update.timer"
 check "the user's manager is reloaded and the timer started, for the user, not the system" sh -c "grep -q '^systemctl --user daemon-reload' '$TMP/systemctl.log' && grep -q '^systemctl --user start dotfiles-update.timer' '$TMP/systemctl.log' && ! grep -v -e '^systemctl --user' -e '^loginctl' '$TMP/systemctl.log' | grep -q ."
 check "the update runs the mise this machine has, not one the service would have to guess" grep -qx "MISE_BIN=$TMP/cargo/bin/mise" "$H/.config/dotfiles/update.env"
-# Only the tools in the machine-wide list are upgraded: not omp, nor anything else the machine has.
-listed=$(sed -n '/^\[tools\]/,/^\[/p' "$REPO/mise/global.toml" | sed -nE 's/^"?([A-Za-z0-9_.:/-]+)"?[[:space:]]*=.*/\1/p' | paste -s -d ' ' -)
-check "the update upgrades exactly the tools in mise/global.toml ($listed)" grep -qx "TOOLS=\"$listed\"" "$H/.config/dotfiles/update.env"
-check "...which does not include omp" sh -c "! grep -qiw omp '$H/.config/dotfiles/update.env'"
+check "the update names no tool: it is a plain mise upgrade, as the Mac's is" sh -c "[ \$(wc -l <'$H/.config/dotfiles/update.env') -eq 1 ]"
 check "the log's directory exists" test -d "$H/.local/state/dotfiles"
 check "lingering is on: nothing is said about it" sh -c "! grep -qi linger '$TMP/nightly.out'"
 snapshot >"$TMP/snap1"

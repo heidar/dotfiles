@@ -11,14 +11,13 @@ units=$HOME/.config/systemd/user
 timer=dotfiles-update.timer
 me=$(id -un)
 
-# What the service runs, as this machine has it: the mise found now (install.sh has just made
-# sure there is one), and the tools in mise/global.toml, so that nothing else is upgraded.
+# The mise the service runs is the one this machine has: the one found now (install.sh has just
+# made sure there is one).
 mise_bin=$(command -v mise)
-tools=$(sed -n '/^\[tools\]/,/^\[/p' "$DOTFILES_DIR/mise/global.toml" | sed -nE 's/^"?([A-Za-z0-9_.:/-]+)"?[[:space:]]*=.*/\1/p' | paste -s -d ' ' -)
 
 mkdir -p "$units/timers.target.wants" "$HOME/.config/dotfiles" "$HOME/.local/state/dotfiles"
 tmp=$(mktemp)
-printf 'MISE_BIN=%s\nTOOLS="%s"\n' "$mise_bin" "$tools" >"$tmp"
+printf 'MISE_BIN=%s\n' "$mise_bin" >"$tmp"
 cmp -s "$tmp" "$HOME/.config/dotfiles/update.env" 2>/dev/null || cat "$tmp" >"$HOME/.config/dotfiles/update.env"
 rm -f "$tmp"
 for unit in dotfiles-update.service "$timer"; do

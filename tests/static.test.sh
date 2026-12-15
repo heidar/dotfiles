@@ -161,8 +161,8 @@ TIMER=install/dotfiles-update.timer
 want "a systemd user timer runs every night" has '^OnCalendar=\*-\*-\* 03:' "$TIMER"
 want "the timer starts with the user's timers" has '^WantedBy=timers.target' "$TIMER"
 want "the update service updates mise itself" has 'self-update --yes' "$UNIT"
-# shellcheck disable=SC2016 # the patterns name shell variables the unit expands
-want "the update service upgrades the tools install/nightly.sh lists for this machine, not every tool" has 'upgrade --yes \$TOOLS' "$UNIT"
+# shellcheck disable=SC2016 # the pattern names a shell variable the unit expands
+want "the update service upgrades the tools, as the Mac's job does" has 'upgrade --yes$' "$UNIT"
 want "the update service runs the mise this machine has" has '\$\{MISE_BIN\}' "$UNIT"
 want "the update service leaves a log" has '^StandardOutput=append:' "$UNIT"
 want "the update units never name omp" sh -c "! grep -hv '^#' $UNIT $TIMER install/com.user.brew-maint.plist | grep -qiw omp"
