@@ -11,14 +11,24 @@ units=$HOME/.config/systemd/user
 timer=dotfiles-update.timer
 me=$(id -un)
 
-mkdir -p "$units" "$HOME/.local/state/dotfiles"
+# What the service runs, as this machine has it: the mise found now (install.sh has just made
+# sure there is one), and the tools in mise/global.toml, so that nothing else is upgraded.
+mise_bin=$(command -v mise)
+tools=$(sed -n '/^\[tools\]/,/^\[/p' "$DOTFILES_DIR/mise/global.toml" | sed -nE 's/^"?([A-Za-z0-9_.:/-]+)"?[[:space:]]*=.*/\1/p' | paste -s -d ' ' -)
+
+mkdir -p "$units/timers.target.wants" "$HOME/.config/dotfiles" "$HOME/.local/state/dotfiles"
+tmp=$(mktemp)
+printf 'MISE_BIN=%s\nTOOLS="%s"\n' "$mise_bin" "$tools" >"$tmp"
+cmp -s "$tmp" "$HOME/.config/dotfiles/update.env" 2>/dev/null || cat "$tmp" >"$HOME/.config/dotfiles/update.env"
+rm -f "$tmp"
 for unit in dotfiles-update.service "$timer"; do
   cmp -s "$DOTFILES_DIR/install/$unit" "$units/$unit" 2>/dev/null || cat "$DOTFILES_DIR/install/$unit" >"$units/$unit"
 done
 
-# enable only links the timer in; it works with no user session running (a container, a first
-# login over ssh). Starting it needs the user's manager, which may not be there yet.
-systemctl --user enable "$timer" >/dev/null
+# Enabling a timer is a link into timers.target.wants. It is made here, not by `systemctl --user
+# enable`, which on a booted machine asks the user's manager over a bus that a login by `su -`
+# may not have. The manager is told, and the timer started, only when it can be reached.
+ln -sfn "$units/$timer" "$units/timers.target.wants/$timer"
 if systemctl --user daemon-reload 2>/dev/null && systemctl --user start "$timer" 2>/dev/null; then
   echo "The nightly update is on: see systemctl --user list-timers. Its log: ~/.local/state/dotfiles/update.log"
 else

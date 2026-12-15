@@ -15,14 +15,14 @@
   - Mac: Xcode tools, Homebrew, Touch ID for sudo, `brew bundle`, `install/config.sh`, `mise install`, macOS settings, LaunchAgents, Syncthing, `install/omp.sh`.
 - `install/config.sh`: the config-only step, and the only place that links or includes config. No sudo, no prompt, no network; a second run changes nothing.
 - `install/prereqs.sh`: stops a Debian install early, naming what is missing of `git`, `curl` and `libatomic1`. It installs nothing. `unattended-upgrades` is documented in `README.md` as a prerequisite, not checked.
-- `install/omp.sh`: installs omp with omp's own installer, unless a copy is already on the machine.
-- `install/nightly.sh`: Debian only. Copies `install/dotfiles-update.service` and `.timer` to `~/.config/systemd/user`, enables the timer, and says when lingering is off for the user.
+- `install/omp.sh`: installs omp with omp's own installer, unless a copy is already on the machine (on `PATH`, in `~/.local/bin` or in `$PI_INSTALL_DIR`). The installer is fetched over https to a file and run only once it has arrived whole; a new copy always goes to `~/.local/bin`, which every kind of shell has on its `PATH`.
+- `install/nightly.sh`: Debian only. Copies `install/dotfiles-update.service` and `.timer` to `~/.config/systemd/user`, enables the timer by linking it into `timers.target.wants` (not by `systemctl --user enable`, which needs the user's bus, which a login by `su -` may lack), starts it when the user's manager can be reached, and says when lingering is off for the user.
 - `mise/global.toml`: the machine-wide tool list for both systems (ADR 0001), and the one mise setting every machine gets: `minimum_release_age = "7d"`, so a new release of a tool is installed only once it is 7 days old.
 - `mise.toml`: the tools this repo's own checks use. Not part of the machine-wide list.
 - `homebrew/Brewfile`: Mac-only packages and apps, and what mise cannot provide. Removing a line does not uninstall it.
 - `install/macos.sh`: macOS settings, power, firewall. Needs sudo. It calls `install/hostname.sh`, which sets the hostname only when `~/.config/dotfiles/local.env` names one.
 - `install/*.plist`: LaunchAgents, copied into `~/Library/LaunchAgents`: nightly package updates at 03:00, and the Caps Lock remap at login.
-- `install/dotfiles-update.service`, `install/dotfiles-update.timer`: Debian's nightly update at 03:00, a systemd user timer: `mise self-update`, then `mise upgrade`, each failing alone, appending to `~/.local/state/dotfiles/update.log`. It runs while the user is logged out only when lingering is on, which takes root (`loginctl enable-linger <user>`); `install.sh` says so when it is off. Neither this nor the Mac's job touches omp.
+- `install/dotfiles-update.service`, `install/dotfiles-update.timer`: Debian's nightly update at 03:00, a systemd user timer: `mise self-update`, then `mise upgrade` of the tools in `mise/global.toml` only (so nothing else, omp included, is upgraded), each failing alone, with the mise that was found at setup (`~/.config/dotfiles/update.env`, written by `install/nightly.sh`), appending to `~/.local/state/dotfiles/update.log`. It runs while the user is logged out only when lingering is on, which takes root (`loginctl enable-linger <user>`); `install.sh` says so when it is off. Neither this nor the Mac's job touches omp.
 - `check.sh`, `tests/`, `.githooks/`, `.github/workflows/check.yml`: the checks (below).
 
 ## How config reaches the machine

@@ -96,4 +96,4 @@ Plists in `install/` are copied (not symlinked) to `~/Library/LaunchAgents` and 
 
 ## Debian nightly update
 
-`install/dotfiles-update.service` and `.timer` are copied to `~/.config/systemd/user` and enabled by `install/nightly.sh` (run by `./install.sh`): daily at 03:00 they run `mise self-update` and `mise upgrade`, and append to `~/.local/state/dotfiles/update.log`. Re-run `./install.sh` after editing them. They run while the user is logged out only when lingering is on (`loginctl enable-linger <user>`, as root).
+`install/dotfiles-update.service` and `.timer` are copied to `~/.config/systemd/user` and enabled by `install/nightly.sh` (run by `./install.sh`): daily at 03:00 they run `mise self-update` and `mise upgrade` of the tools in `mise/global.toml` only (the mise and the tool names are written to `~/.config/dotfiles/update.env` by `install/nightly.sh`, which enables the timer by linking it, with no bus needed), and append to `~/.local/state/dotfiles/update.log`. Re-run `./install.sh` after editing them. They run while the user is logged out only when lingering is on (`loginctl enable-linger <user>`, as root).

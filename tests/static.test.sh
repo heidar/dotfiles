@@ -115,6 +115,7 @@ want "README.md does not ask for Tailscale" sh -c "! grep -qi tailscale README.m
 want "shell/env.sh does not put Homebrew's curl first" lacks 'curl' shell/env.sh
 want "install.sh installs omp with its own installer, on both systems" sh -c "grep -q 'install/omp.sh' install.sh && [ \$(grep -c 'install/omp.sh' install.sh) -ge 2 ]"
 want "the omp installer script uses omp's own installer" has 'https://omp\.sh/install' install/omp.sh
+want "...fetched over https only, and run from a file, not piped into a shell" sh -c "grep -q -e \"--proto '=https'\" install/omp.sh && ! grep -v '^#' install/omp.sh | grep -qE '\\| *(ba)?sh'"
 
 # Git
 cfg() { git config --file git/.gitconfig "$@"; }
@@ -159,8 +160,10 @@ UNIT=install/dotfiles-update.service
 TIMER=install/dotfiles-update.timer
 want "a systemd user timer runs every night" has '^OnCalendar=\*-\*-\* 03:' "$TIMER"
 want "the timer starts with the user's timers" has '^WantedBy=timers.target' "$TIMER"
-want "the update service updates mise itself" has 'mise self-update' "$UNIT"
-want "the update service updates the tools" has 'mise upgrade' "$UNIT"
+want "the update service updates mise itself" has 'self-update --yes' "$UNIT"
+# shellcheck disable=SC2016 # the patterns name shell variables the unit expands
+want "the update service upgrades the tools install/nightly.sh lists for this machine, not every tool" has 'upgrade --yes \$TOOLS' "$UNIT"
+want "the update service runs the mise this machine has" has '\$\{MISE_BIN\}' "$UNIT"
 want "the update service leaves a log" has '^StandardOutput=append:' "$UNIT"
 want "the update units never name omp" sh -c "! grep -hv '^#' $UNIT $TIMER install/com.user.brew-maint.plist | grep -qiw omp"
 want "the Mac's nightly update still runs brew and mise" sh -c "grep -q 'brew upgrade' install/com.user.brew-maint.plist && grep -q 'mise upgrade' install/com.user.brew-maint.plist"

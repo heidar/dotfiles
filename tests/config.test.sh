@@ -444,30 +444,45 @@ fi
 # --------------------------------------------------------------------------
 echo "# omp: installed by its own installer, an existing copy left alone"
 
-# curl stands in for the network: it records what was asked for and hands back a script that
-# stands in for omp's installer.
+# curl stands in for the network: it records what was asked for and writes, to the file given
+# with -o, a script that stands in for omp's installer. Like the real installer, that script
+# installs into $PI_INSTALL_DIR when it is set. CURL_FAIL makes the download fail.
 omp_stubs=$TMP/omp-stubs
 mkdir -p "$omp_stubs"
 cat >"$omp_stubs/curl" <<STUB
 #!/bin/sh
 echo "\$@" >>"$TMP/curl.log"
-echo 'mkdir -p "\$HOME/.local/bin" && printf "#!/bin/sh\necho omp\n" >"\$HOME/.local/bin/omp" && chmod +x "\$HOME/.local/bin/omp"'
+[ -z "\${CURL_FAIL:-}" ] || exit 22
+while [ \$# -gt 0 ]; do
+  if [ "\$1" = -o ]; then out=\$2; fi
+  shift
+done
+[ -n "\${out:-}" ] || exit 2
+cat >"\$out" <<'INSTALLER'
+dir=\${PI_INSTALL_DIR:-\$HOME/.local/bin}
+mkdir -p "\$dir" && printf '#!/bin/sh\necho omp\n' >"\$dir/omp" && chmod +x "\$dir/omp"
+INSTALLER
 STUB
 chmod +x "$omp_stubs/curl"
-run_omp() { # run_omp [extra PATH directory]
-  env HOME="$H" PATH="$omp_stubs:${1:+$1:}/usr/bin:/bin" bash "$REPO/install/omp.sh" </dev/null
+run_omp() { # run_omp [extra PATH directory]; PI_INSTALL_DIR and CURL_FAIL pass through
+  env HOME="$H" PATH="$omp_stubs:${1:+$1:}/usr/bin:/bin" ${PI_INSTALL_DIR:+PI_INSTALL_DIR="$PI_INSTALL_DIR"} ${CURL_FAIL:+CURL_FAIL="$CURL_FAIL"} bash "$REPO/install/omp.sh" </dev/null
 }
 
 new_home
 : >"$TMP/curl.log"
 run_omp >/dev/null 2>&1 || fail "the omp step runs" "no omp on the machine"
 check "no omp on the machine: its own installer is fetched and run" test -x "$H/.local/bin/omp"
-check "...from omp's own address" grep -qx -- '-fsSL https://omp.sh/install' "$TMP/curl.log"
+check "...from omp's own address, over https only, to a file that is then run" grep -qx -- "--proto =https --proto-redir =https --tlsv1.2 -fsSL https://omp.sh/install -o .*" "$TMP/curl.log"
 : >"$TMP/curl.log"
 before=$(cksum <"$H/.local/bin/omp")
 run_omp >/dev/null 2>&1 || fail "the omp step runs again" "omp in ~/.local/bin"
 check "omp in ~/.local/bin: the installer is not run again" test ! -s "$TMP/curl.log"
 check "...and that copy is as it was" test "$before" = "$(cksum <"$H/.local/bin/omp")"
+
+new_home
+: >"$TMP/curl.log"
+CURL_FAIL=1 run_omp >/dev/null 2>&1 && fail "a failed download fails the step" "it succeeded"
+check "a failed download runs nothing and installs nothing" test ! -e "$H/.local/bin/omp"
 
 new_home
 : >"$TMP/curl.log"
@@ -478,15 +493,36 @@ run_omp "$TMP/elsewhere" >/dev/null 2>&1 || fail "the omp step runs" "omp elsewh
 check "omp elsewhere on PATH: the installer is not run" test ! -s "$TMP/curl.log"
 check "...and no second copy is made" test ! -e "$H/.local/bin/omp"
 
+# The installer installs into $PI_INSTALL_DIR when it is set, so a copy there is "already installed"
+# even when that directory is not on PATH; with none there, the new copy still goes where every
+# kind of shell looks.
+new_home
+: >"$TMP/curl.log"
+mkdir -p "$TMP/custom"
+printf '#!/bin/sh\necho custom\n' >"$TMP/custom/omp"
+chmod +x "$TMP/custom/omp"
+before=$(cksum <"$TMP/custom/omp")
+PI_INSTALL_DIR=$TMP/custom run_omp >/dev/null 2>&1 || fail "the omp step runs" "omp in PI_INSTALL_DIR"
+check "omp in PI_INSTALL_DIR, off PATH: the installer is not run, that copy is as it was" test ! -s "$TMP/curl.log" -a "$before" = "$(cksum <"$TMP/custom/omp")"
+check "...and no second copy is made in ~/.local/bin" test ! -e "$H/.local/bin/omp"
+new_home
+: >"$TMP/curl.log"
+mkdir -p "$TMP/empty-custom"
+PI_INSTALL_DIR=$TMP/empty-custom run_omp >/dev/null 2>&1 || fail "the omp step runs" "PI_INSTALL_DIR with no omp"
+check "PI_INSTALL_DIR with no omp in it: the new copy goes to ~/.local/bin, which every shell has on PATH" test -x "$H/.local/bin/omp" -a ! -e "$TMP/empty-custom/omp"
+
 # --------------------------------------------------------------------------
 echo "# Debian: a nightly update as a systemd user timer, no sudo"
 
-# systemctl and loginctl record their calls; LINGER is what loginctl answers.
+# systemctl and loginctl record their calls; LINGER is what loginctl answers; SYSTEMCTL_FAIL makes
+# systemctl fail as it does with no user bus. mise is found where this machine has it, which is
+# not a directory the service could guess.
 nightly_stubs=$TMP/nightly-stubs
-mkdir -p "$nightly_stubs"
+mkdir -p "$nightly_stubs" "$TMP/cargo/bin"
 cat >"$nightly_stubs/systemctl" <<STUB
 #!/bin/sh
 echo "systemctl \$@" >>"$TMP/systemctl.log"
+[ -z "\${SYSTEMCTL_FAIL:-}" ] || { echo "Failed to connect to user scope bus" >&2; exit 1; }
 STUB
 cat >"$nightly_stubs/loginctl" <<STUB
 #!/bin/sh
@@ -494,17 +530,26 @@ echo "loginctl \$@" >>"$TMP/systemctl.log"
 [ -n "\${LINGER:-}" ] || exit 1
 echo "\$LINGER"
 STUB
-chmod +x "$nightly_stubs/systemctl" "$nightly_stubs/loginctl"
+printf '#!/bin/sh\nexit 0\n' >"$TMP/cargo/bin/mise"
+chmod +x "$nightly_stubs/systemctl" "$nightly_stubs/loginctl" "$TMP/cargo/bin/mise"
 nightly() { # nightly [LINGER]: run the step; no LINGER answer means loginctl fails
-  env HOME="$H" PATH="$nightly_stubs:$STUBS:/usr/bin:/bin" LINGER="${1:-}" bash "$REPO/install/nightly.sh" </dev/null
+  env HOME="$H" PATH="$nightly_stubs:$STUBS:$TMP/cargo/bin:/usr/bin:/bin" LINGER="${1:-}" ${SYSTEMCTL_FAIL:+SYSTEMCTL_FAIL="$SYSTEMCTL_FAIL"} bash "$REPO/install/nightly.sh" </dev/null
 }
 me=$(id -un)
+units=$H/.config/systemd/user
 
 new_home
+units=$H/.config/systemd/user
 : >"$TMP/systemctl.log"
 nightly yes >"$TMP/nightly.out" 2>&1 || fail "the nightly step runs" "$(tail -5 "$TMP/nightly.out")"
-check "the service and the timer are in the user's systemd directory" sh -c "cmp -s '$REPO/install/dotfiles-update.service' '$H/.config/systemd/user/dotfiles-update.service' && cmp -s '$REPO/install/dotfiles-update.timer' '$H/.config/systemd/user/dotfiles-update.timer'"
-check "the timer is enabled and started for the user, not the system" sh -c "grep -q '^systemctl --user enable .*dotfiles-update.timer' '$TMP/systemctl.log' && grep -q '^systemctl --user .*start .*dotfiles-update.timer' '$TMP/systemctl.log'"
+check "the service and the timer are in the user's systemd directory" sh -c "cmp -s '$REPO/install/dotfiles-update.service' '$units/dotfiles-update.service' && cmp -s '$REPO/install/dotfiles-update.timer' '$units/dotfiles-update.timer'"
+check "the timer is enabled: linked into the user's timers.target.wants" test "$(readlink "$units/timers.target.wants/dotfiles-update.timer")" = "$units/dotfiles-update.timer"
+check "the user's manager is reloaded and the timer started, for the user, not the system" sh -c "grep -q '^systemctl --user daemon-reload' '$TMP/systemctl.log' && grep -q '^systemctl --user start dotfiles-update.timer' '$TMP/systemctl.log' && ! grep -v -e '^systemctl --user' -e '^loginctl' '$TMP/systemctl.log' | grep -q ."
+check "the update runs the mise this machine has, not one the service would have to guess" grep -qx "MISE_BIN=$TMP/cargo/bin/mise" "$H/.config/dotfiles/update.env"
+# Only the tools in the machine-wide list are upgraded: not omp, nor anything else the machine has.
+listed=$(sed -n '/^\[tools\]/,/^\[/p' "$REPO/mise/global.toml" | sed -nE 's/^"?([A-Za-z0-9_.:/-]+)"?[[:space:]]*=.*/\1/p' | paste -s -d ' ' -)
+check "the update upgrades exactly the tools in mise/global.toml ($listed)" grep -qx "TOOLS=\"$listed\"" "$H/.config/dotfiles/update.env"
+check "...which does not include omp" sh -c "! grep -qiw omp '$H/.config/dotfiles/update.env'"
 check "the log's directory exists" test -d "$H/.local/state/dotfiles"
 check "lingering is on: nothing is said about it" sh -c "! grep -qi linger '$TMP/nightly.out'"
 snapshot >"$TMP/snap1"
@@ -514,10 +559,20 @@ check "a second run changes nothing in the home directory" diff "$TMP/snap1" "$T
 check "sudo was never called" test ! -s "$TMP/sudo.log"
 
 new_home
+units=$H/.config/systemd/user
 nightly no >"$TMP/nightly.out" 2>&1
 check "lingering is off: it says so and names the command that fixes it" grep -q "loginctl enable-linger $me" "$TMP/nightly.out"
 nightly >"$TMP/nightly.out" 2>&1
 check "lingering cannot be read: it names the command too" grep -q "loginctl enable-linger $me" "$TMP/nightly.out"
+
+# A login that has no user bus (su - on a booted machine): systemctl fails, and the step still
+# enables the timer, says what is left, and reaches the lingering message.
+new_home
+units=$H/.config/systemd/user
+SYSTEMCTL_FAIL=1 nightly no >"$TMP/nightly.out" 2>&1 || fail "with no user bus the nightly step still succeeds" "$(tail -5 "$TMP/nightly.out")"
+check "no user bus: the timer is still enabled" test "$(readlink "$units/timers.target.wants/dotfiles-update.timer")" = "$units/dotfiles-update.timer"
+check "no user bus: it says it starts at the next login" grep -q 'next login' "$TMP/nightly.out"
+check "no user bus: the lingering message still comes" grep -q "loginctl enable-linger $me" "$TMP/nightly.out"
 
 # --------------------------------------------------------------------------
 echo "# hostname is set only when the machine's own settings name one"

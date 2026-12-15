@@ -40,7 +40,8 @@ if [[ $out == v26.* ]]; then ok "node is $out"; else bad "node is not 26" "$out"
 # omp comes from its own installer, not from mise: one copy, found by a new login session.
 login() { env -i HOME="$HOME" PATH=/usr/bin:/bin bash -lc "$1" 2>&1; }
 out=$(login 'command -v omp') || true
-if [[ $out == /* ]] && [ "$(printf '%s\n' "$out" | wc -l)" -eq 1 ]; then ok "login shell: omp is found ($out)"; else bad "login shell: command -v omp" "$out"; fi
+copies=$(login 'type -ap omp | sort -u') || true
+if [[ $out == /* ]] && [ "$(printf '%s\n' "$copies" | wc -l)" -eq 1 ]; then ok "login shell: omp is found, and there is one copy of it ($out)"; else bad "login shell: command -v omp, type -ap omp" "$out" "$copies"; fi
 if [ "$(login 'mise ls --installed omp 2>/dev/null | wc -l' || true)" = 0 ]; then ok "omp is not one of mise's tools"; else bad "mise manages omp"; fi
 
 out=$(login 'python3 --version') || true
@@ -103,8 +104,9 @@ case $(uname -s) in
       echo "note - no user session here: list-timers is not checked"
     fi
     commands=$(grep -hv '^#' "$units"/dotfiles-update.*)
-    if grep -q 'mise self-update' "$units/dotfiles-update.service" && grep -q 'mise upgrade' "$units/dotfiles-update.service" && ! grep -qiw omp <<<"$commands"; then
-      ok "the nightly update runs mise self-update and mise upgrade, and does not name omp"
+    envfile=$HOME/.config/dotfiles/update.env
+    if grep -q 'self-update --yes' "$units/dotfiles-update.service" && grep -q 'upgrade --yes' "$units/dotfiles-update.service" && [ -x "$(sed -n 's/^MISE_BIN=//p' "$envfile")" ] && ! grep -qiw omp <<<"$commands $(cat "$envfile")"; then
+      ok "the nightly update runs mise self-update and mise upgrade of the listed tools with this machine's mise, and does not name omp"
     else
       bad "the installed update service is not as expected"
     fi
