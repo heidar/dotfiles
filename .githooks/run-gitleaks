@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Runs gitleaks with the given arguments: from PATH, or through mise, which installs the version
+# this repo's mise.toml pins. Refuses (exit 1) when neither is there, so nothing goes unscanned.
+# Used by the pre-commit and commit-msg hooks.
+set -euo pipefail
+
+cd "$(git rev-parse --show-toplevel)"
+
+if command -v gitleaks >/dev/null 2>&1; then
+  exec gitleaks "$@"
+elif command -v mise >/dev/null 2>&1; then
+  # This repo's mise.toml is trusted: running its hook already means trusting the repo.
+  MISE_TRUSTED_CONFIG_PATHS="$PWD" exec mise exec gitleaks -- gitleaks "$@"
+fi
+
+echo "git hook: gitleaks is not available, so the commit cannot be checked for secrets." >&2
+echo "Install mise, then run ./check.sh once (it installs gitleaks), and commit again." >&2
+exit 1

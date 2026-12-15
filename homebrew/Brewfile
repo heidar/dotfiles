@@ -1,38 +1,18 @@
+# Mac-only and what mise cannot provide. Cross-platform command-line tools are in
+# mise/global.toml (ADR 0001).
+
 ##############################
 # CLI Tools
 ##############################
-brew "antidote"
-brew "bat"
-brew "bat-extras"
-brew "btop"
 brew "cocoapods"
 brew "curl"
-brew "delta"
-brew "direnv"
-brew "eza"
-brew "fd"
-brew "ffmpeg"
-brew "fzf"
-brew "gh"
 brew "git"
 brew "git-lfs"
-brew "httpie"
-brew "imagemagick"
-brew "jq"
-brew "lazygit"
-brew "libyaml"
-brew "lnav"
 brew "mas"
 brew "mise"
-brew "neovim"
-brew "overmind"
-brew "pam-reattach"
-brew "postgresql"
-brew "ripgrep"
-brew "starship"
 brew "syncthing"
-brew "tmux"
-brew "zoxide"
+brew "zsh-autosuggestions"
+brew "zsh-syntax-highlighting"
 
 ##############################
 # Fonts
