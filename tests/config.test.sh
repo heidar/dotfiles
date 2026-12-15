@@ -337,12 +337,45 @@ ignored=$(cd "$repo" && HOME=$H git check-ignore my-private-rule.txt .DS_Store n
 check "git ignore: the machine's own rule and the tracked rules are both active" test "$ignored" = "my-private-rule.txt .DS_Store "
 check "git ignore: the file is the machine's own, not a link into the repo" test ! -L "$H/.config/git/ignore"
 
+for os in Linux Darwin; do
+  new_home
+  config "$os" >/dev/null
+  check "$os: no Git LFS filter is set by the tracked config" test -z "$(HOME=$H git config --global --includes --get-regexp '^filter\.' || true)"
+done
+
+# A Mac set up before this change has a block that includes the LFS file: the next run drops it.
+new_home
+printf '# >>> dotfiles git >>>\n[include]\n\tpath = %s\n\tpath = %s\n\tpath = %s\n# <<< dotfiles git <<<\n[user]\n\tname = Mine\n' \
+  "$H/.config/dotfiles/signing.gitconfig" "$REPO/git/.gitconfig" "$REPO/git/lfs.gitconfig" >"$H/.gitconfig"
+config Darwin >/dev/null
+check "Mac: the old include of git/lfs.gitconfig is dropped, the machine's own lines stay" sh -c "! grep -q lfs '$H/.gitconfig' && grep -q 'name = Mine' '$H/.gitconfig' && grep -q '$REPO/git/.gitconfig' '$H/.gitconfig'"
+check "Mac: no link for default-npm-packages is made" test ! -e "$H/.default-npm-packages" -a ! -L "$H/.default-npm-packages"
+
+# --------------------------------------------------------------------------
+echo "# git: the defaults are git's own"
+
 new_home
 config Linux >/dev/null
-check "Debian: no Git LFS filter is active (git-lfs is not installed there)" test -z "$(HOME=$H git config --global --includes --get-regexp '^filter\.' || true)"
-new_home
-config Darwin >/dev/null
-check "Mac: the Git LFS filter is active" test "$(HOME=$H git config --global --includes filter.lfs.required)" = true
+check "no alias, pager or push.default comes from the tracked config" test -z "$(HOME=$H git config --global --includes --get-regexp '^(alias\.|core\.pager$|push\.default$|interactive\.)' || true)"
+# git's own default: less, or Debian's `pager` alias for it
+pager=$(env -u PAGER -u GIT_PAGER HOME="$H" git var GIT_PAGER)
+check "git diff goes through git's default pager ($pager)" test "$pager" = less -o "$pager" = pager
+check "core.editor is still nvim" test "$(HOME=$H git config --global --includes core.editor)" = nvim
+check "push.autoSetupRemote and pull.rebase are as before" test "$(HOME=$H git config --global --includes --get-regexp '^(push\.autosetupremote|pull\.rebase)$' | paste -s -d ' ' -)" = "push.autosetupremote true pull.rebase true"
+
+# Patterns that belong to projects are not ignored; the rest still are.
+repo=$TMP/untracked$n
+git init -q "$repo"
+mkdir -p "$repo/tmp" "$repo/node_modules" "$repo/.claude"
+touch "$repo/tmp/a.log" "$repo/node_modules/b.js" "$repo/.DS_Store" "$repo/x.swp" "$repo/.env" "$repo/.env.local" "$repo/.env.test.local" "$repo/.claude/settings.local.json"
+listed=$(cd "$repo" && HOME=$H git status --porcelain --untracked-files=all | paste -s -d ' ' -)
+check "git status lists tmp/a.log and node_modules/b.js, and not the files still ignored" test "$listed" = "?? node_modules/b.js ?? tmp/a.log"
+if (cd "$repo" && HOME=$H rg --version) >/dev/null 2>&1; then
+  found=$(cd "$repo" && HOME=$H rg --files | LC_ALL=C sort | paste -s -d ' ' -)
+  check "rg --files finds both, and not the files still ignored" test "$found" = "node_modules/b.js tmp/a.log"
+else
+  echo "skip - rg is not usable here: rg --files (tests/e2e.sh checks it on the installed machine)"
+fi
 
 # --------------------------------------------------------------------------
 echo "# Debian prerequisites: git, curl and libatomic1, named when missing"
@@ -359,6 +392,132 @@ empty=$TMP/emptybin
 mkdir -p "$empty"
 all_named() { ! out=$(env PATH="$empty" DOTFILES_LIB_DIRS="$libs" "$BASH" "$REPO/install/prereqs.sh" 2>&1) && grep -q 'git curl libatomic1' <<<"$out"; }
 check "without git, curl and the library it names all three" all_named
+
+# --------------------------------------------------------------------------
+echo "# mise waits 7 days for a new release"
+
+new_home
+config Linux >/dev/null
+check "mise settings get minimum_release_age prints 7d" test "$(cd "$H" && HOME=$H mise settings get minimum_release_age)" = 7d
+
+# --------------------------------------------------------------------------
+echo "# the prompt stays quiet on a dumb terminal"
+
+# A stand-in for starship: the real one prints an error from `init` when TERM=dumb.
+stub_starship() {
+  mkdir -p "$H/.local/bin"
+  cat >"$H/.local/bin/starship" <<'STUB'
+#!/bin/sh
+if [ "$1" = init ]; then
+  if [ "${TERM:-}" = dumb ]; then echo "[ERROR] - (starship::print): Under a 'dumb' terminal (TERM=dumb)." >&2; fi
+  case $2 in
+    bash) echo "PS1='STARSHIP> '" ;;
+    zsh) echo "PROMPT='STARSHIP> '" ;;
+  esac
+fi
+STUB
+  chmod +x "$H/.local/bin/starship"
+}
+quiet() { ! grep -qiE 'starship|error|dumb' <<<"$1"; }
+
+new_home
+cp "$REPO/tests/fixtures/debian.bashrc" "$H/.bashrc"
+cp "$REPO/tests/fixtures/debian.profile" "$H/.profile"
+config Linux >/dev/null
+stub_starship
+out=$(fresh bash -ic 'echo "[$PS1]"' 2>&1 </dev/null)
+check "bash on TERM=dumb: nothing about the prompt is printed" quiet "$out"
+check "bash on TERM=dumb: the prompt is bash's own" test "$(fresh bash -ic 'echo "$PS1"' 2>/dev/null </dev/null)" != "STARSHIP> "
+check "bash on another terminal: the starship prompt, as before" test "$(fresh env TERM=xterm-256color bash -ic 'echo "$PS1"' 2>/dev/null </dev/null)" = "STARSHIP> "
+
+if [ -n "$ZSH" ]; then
+  new_home
+  config Darwin >/dev/null
+  stub_starship
+  # shellcheck disable=SC2016 # the shell under test expands it
+  out=$(fresh "$ZSH" -ic 'print -r -- "[$PROMPT]"' 2>&1 </dev/null)
+  check "zsh on TERM=dumb: nothing about the prompt is printed" quiet "$out"
+  # shellcheck disable=SC2016
+  check "zsh on another terminal: the starship prompt, as before" test "$(fresh env TERM=xterm-256color "$ZSH" -ic 'print -r -- "$PROMPT"' 2>/dev/null </dev/null)" = "STARSHIP> "
+fi
+
+# --------------------------------------------------------------------------
+echo "# omp: installed by its own installer, an existing copy left alone"
+
+# curl stands in for the network: it records what was asked for and hands back a script that
+# stands in for omp's installer.
+omp_stubs=$TMP/omp-stubs
+mkdir -p "$omp_stubs"
+cat >"$omp_stubs/curl" <<STUB
+#!/bin/sh
+echo "\$@" >>"$TMP/curl.log"
+echo 'mkdir -p "\$HOME/.local/bin" && printf "#!/bin/sh\necho omp\n" >"\$HOME/.local/bin/omp" && chmod +x "\$HOME/.local/bin/omp"'
+STUB
+chmod +x "$omp_stubs/curl"
+run_omp() { # run_omp [extra PATH directory]
+  env HOME="$H" PATH="$omp_stubs:${1:+$1:}/usr/bin:/bin" bash "$REPO/install/omp.sh" </dev/null
+}
+
+new_home
+: >"$TMP/curl.log"
+run_omp >/dev/null 2>&1 || fail "the omp step runs" "no omp on the machine"
+check "no omp on the machine: its own installer is fetched and run" test -x "$H/.local/bin/omp"
+check "...from omp's own address" grep -qx -- '-fsSL https://omp.sh/install' "$TMP/curl.log"
+: >"$TMP/curl.log"
+before=$(cksum <"$H/.local/bin/omp")
+run_omp >/dev/null 2>&1 || fail "the omp step runs again" "omp in ~/.local/bin"
+check "omp in ~/.local/bin: the installer is not run again" test ! -s "$TMP/curl.log"
+check "...and that copy is as it was" test "$before" = "$(cksum <"$H/.local/bin/omp")"
+
+new_home
+: >"$TMP/curl.log"
+mkdir -p "$TMP/elsewhere"
+printf '#!/bin/sh\necho mine\n' >"$TMP/elsewhere/omp"
+chmod +x "$TMP/elsewhere/omp"
+run_omp "$TMP/elsewhere" >/dev/null 2>&1 || fail "the omp step runs" "omp elsewhere on PATH"
+check "omp elsewhere on PATH: the installer is not run" test ! -s "$TMP/curl.log"
+check "...and no second copy is made" test ! -e "$H/.local/bin/omp"
+
+# --------------------------------------------------------------------------
+echo "# Debian: a nightly update as a systemd user timer, no sudo"
+
+# systemctl and loginctl record their calls; LINGER is what loginctl answers.
+nightly_stubs=$TMP/nightly-stubs
+mkdir -p "$nightly_stubs"
+cat >"$nightly_stubs/systemctl" <<STUB
+#!/bin/sh
+echo "systemctl \$@" >>"$TMP/systemctl.log"
+STUB
+cat >"$nightly_stubs/loginctl" <<STUB
+#!/bin/sh
+echo "loginctl \$@" >>"$TMP/systemctl.log"
+[ -n "\${LINGER:-}" ] || exit 1
+echo "\$LINGER"
+STUB
+chmod +x "$nightly_stubs/systemctl" "$nightly_stubs/loginctl"
+nightly() { # nightly [LINGER]: run the step; no LINGER answer means loginctl fails
+  env HOME="$H" PATH="$nightly_stubs:$STUBS:/usr/bin:/bin" LINGER="${1:-}" bash "$REPO/install/nightly.sh" </dev/null
+}
+me=$(id -un)
+
+new_home
+: >"$TMP/systemctl.log"
+nightly yes >"$TMP/nightly.out" 2>&1 || fail "the nightly step runs" "$(tail -5 "$TMP/nightly.out")"
+check "the service and the timer are in the user's systemd directory" sh -c "cmp -s '$REPO/install/dotfiles-update.service' '$H/.config/systemd/user/dotfiles-update.service' && cmp -s '$REPO/install/dotfiles-update.timer' '$H/.config/systemd/user/dotfiles-update.timer'"
+check "the timer is enabled and started for the user, not the system" sh -c "grep -q '^systemctl --user enable .*dotfiles-update.timer' '$TMP/systemctl.log' && grep -q '^systemctl --user .*start .*dotfiles-update.timer' '$TMP/systemctl.log'"
+check "the log's directory exists" test -d "$H/.local/state/dotfiles"
+check "lingering is on: nothing is said about it" sh -c "! grep -qi linger '$TMP/nightly.out'"
+snapshot >"$TMP/snap1"
+nightly yes >/dev/null 2>&1
+snapshot >"$TMP/snap2"
+check "a second run changes nothing in the home directory" diff "$TMP/snap1" "$TMP/snap2"
+check "sudo was never called" test ! -s "$TMP/sudo.log"
+
+new_home
+nightly no >"$TMP/nightly.out" 2>&1
+check "lingering is off: it says so and names the command that fixes it" grep -q "loginctl enable-linger $me" "$TMP/nightly.out"
+nightly >"$TMP/nightly.out" 2>&1
+check "lingering cannot be read: it names the command too" grep -q "loginctl enable-linger $me" "$TMP/nightly.out"
 
 # --------------------------------------------------------------------------
 echo "# hostname is set only when the machine's own settings name one"

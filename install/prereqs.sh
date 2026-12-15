@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # What a Debian machine needs before ./install.sh. Installs nothing and needs no sudo: it stops
 # and names what to install, by hand, as root.
-#   git, curl  fetch the repo and mise
+#   git, curl  fetch the repo, mise and omp
 #   libatomic1 Node 26's official build links libatomic.so.1
 # DOTFILES_LIB_DIRS (colon-separated) replaces the directories searched for the library.
 set -euo pipefail

@@ -16,7 +16,6 @@ You need:
 
 - macOS on Apple Silicon and an internet connection
 - to be signed in to the App Store app (Xcode is installed via `mas`; `brew bundle` fails otherwise)
-- Tailscale connected, for the Claude Code install (skipped if unavailable)
 
 ```sh
 git clone https://github.com/heidar/dotfiles.git ~/Code/heidar/dotfiles
@@ -28,10 +27,10 @@ It asks for sudo. Afterwards, work through [`MANUAL_SETUP.md`](MANUAL_SETUP.md) 
 
 ## Install on Debian 13
 
-You need `git`, `curl` and `libatomic1` (Node 26 needs that library). Install them once, as root:
+You need `git`, `curl` and `libatomic1` (Node 26 needs that library). Install them once, as root, together with `unattended-upgrades`, which keeps the machine's security updates coming (the setup does not check for it):
 
 ```sh
-apt install git curl libatomic1
+apt install git curl libatomic1 unattended-upgrades
 ```
 
 Then, as your own user:
@@ -44,13 +43,20 @@ cd ~/dotfiles
 
 It uses no sudo and installs no app or system package. If a prerequisite is missing, it stops before changing anything and names the package. The login shell stays bash. Start a new shell when it finishes.
 
+The nightly update is a systemd user timer, which runs while you are logged out only when lingering is on for your user. If it is off, `./install.sh` says so and names the command: `loginctl enable-linger <you>`, as root.
+
 ## What gets installed
 
 On every machine:
 
-- **Command-line tools and runtimes** from `mise/global.toml`, installed by mise: Node, Python, `uv`, `rg`, `fd`, `jq`, `gh`, `fzf`, `starship`, `delta`, `nvim`, `tmux`. They are on the `PATH` of every shell, including `bash -c` and `ssh <machine> <command>`.
+- **Command-line tools and runtimes** from `mise/global.toml`, installed by mise: Node, Python, `uv`, `rg`, `fd`, `jq`, `gh`, `fzf`, `starship`, `nvim`, `tmux`. A new release of any of them is installed only once it is 7 days old. They are on the `PATH` of every shell, including `bash -c` and `ssh <machine> <command>`.
+- **omp**, the coding agent, from omp's own installer into `~/.local/bin/omp` (a copy already there is left as it is). It keeps itself up to date.
 - **Shell setup** that adds commands and never changes a standard one: a prompt with the git branch, Ctrl-R fuzzy history search, long shared history. The only alias is a colour flag on `ls`.
 - **Git config** from `git/.gitconfig` and **Neovim config** from `nvim/init.lua` (no plugins, nothing downloaded).
+
+On Debian as well:
+
+- **Nightly updates** by a systemd user timer (daily 03:00: mise itself and its tools; log in `~/.local/state/dotfiles/update.log`)
 
 On the Mac as well:
 
@@ -60,7 +66,7 @@ On the Mac as well:
 - **Caps Lock → Control**, remapped by a LaunchAgent
 - **Nightly updates** by a LaunchAgent (daily 03:00: brew, mise; log in `~/Library/Logs/brew-maint.log`)
 - **zsh** with suggestions as you type and syntax colours
-- **Ghostty and Zed config**, and **Claude Code** in `~/.local/bin/claude` (requires Tailscale)
+- **Ghostty and Zed config**
 
 To put only the config in place, with no sudo and no installs, run `install/config.sh`. It is safe to repeat.
 

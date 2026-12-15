@@ -32,7 +32,8 @@ jobs:
         run: ./check.sh
 
   # The Debian setup end to end: one command, as a normal user with no sudo, on a fresh
-  # Debian 13 that has git, curl and libatomic1 (plus an ssh server to test against).
+  # Debian 13 that has git, curl and libatomic1 (plus an ssh server to test against, and
+  # systemd's command-line tools: a container has no running systemd, as a real machine does).
   debian:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -41,10 +42,10 @@ jobs:
       run:
         shell: bash
     steps:
-      - name: Prerequisites git and curl
+      - name: Prerequisites git and curl, and the test's own tools
         run: |
           apt-get update -qq
-          apt-get install -y -qq --no-install-recommends git curl ca-certificates openssh-server openssh-client >/dev/null
+          apt-get install -y -qq --no-install-recommends git curl ca-certificates openssh-server openssh-client systemd >/dev/null
           useradd -m -s /bin/bash dev
           usermod -p '*' dev
           ssh-keygen -A >/dev/null
@@ -65,6 +66,9 @@ jobs:
       - name: Prerequisite libatomic1, then set up
         run: |
           apt-get install -y -qq libatomic1 >/dev/null
-          su - dev -c "export GITHUB_TOKEN='$GITHUB_TOKEN'; cd ~/dotfiles && ./install.sh"
+          su - dev -c "export GITHUB_TOKEN='$GITHUB_TOKEN'; cd ~/dotfiles && ./install.sh" 2>&1 | tee /tmp/install.log
+      - name: With lingering off, the setup says so and names the command
+        run: |
+          grep -q 'loginctl enable-linger dev' /tmp/install.log
       - name: Check the result
         run: su - dev -c 'cd ~/dotfiles && E2E_SSH=1 tests/e2e.sh'

@@ -18,11 +18,7 @@ PROMPT_COMMAND="history -a${PROMPT_COMMAND:+; $PROMPT_COMMAND}"
 # Standard commands stay standard: undo the colour aliases some distributions set for grep,
 # and allow only a colour flag on ls.
 unalias grep egrep fgrep 2>/dev/null || true
-if [ "$(uname -s)" = Darwin ]; then
-  alias ls='ls -G'
-else
-  alias ls='ls --color=auto'
-fi
+alias ls='ls --color=auto'
 
 # mise: per-project tool versions and env files
 if command -v mise >/dev/null 2>&1; then
@@ -39,7 +35,8 @@ if command -v fzf >/dev/null 2>&1; then
   eval "$(fzf --bash)"
 fi
 
-# Prompt, with the git branch
-if command -v starship >/dev/null 2>&1; then
+# Prompt, with the git branch. Not on a dumb terminal (an agent's shell): starship refuses to
+# start there and says so.
+if [ "${TERM:-}" != dumb ] && command -v starship >/dev/null 2>&1; then
   eval "$(starship init bash)"
 fi

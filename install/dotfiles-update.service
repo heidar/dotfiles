@@ -1,0 +1,14 @@
+[Unit]
+Description=Update mise and the tools in the machine-wide list
+
+[Service]
+Type=oneshot
+# The log is appended to; install/nightly.sh creates its directory.
+StandardOutput=append:%h/.local/state/dotfiles/update.log
+StandardError=inherit
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+# The steps are independent: one failing must not skip the next. omp is not touched: it updates
+# itself.
+ExecStart=/bin/date
+ExecStart=-/usr/bin/env mise self-update --yes
+ExecStart=-/usr/bin/env mise upgrade --yes

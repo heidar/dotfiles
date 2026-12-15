@@ -5,7 +5,7 @@ What it is and how it is built: `docs/PRODUCT.md`, `docs/ARCHITECTURE.md`.
 ## Run
 
 - On a Mac (Apple Silicon), signed in to the App Store: `./install.sh`. It asks for sudo, changes system settings and restarts Finder and the Dock.
-- On Debian 13 with `git`, `curl` and `libatomic1` (Node 26 needs that library; install it by hand with `apt install libatomic1`): `./install.sh`. It needs no sudo and installs no apps or system packages; it sets up the base and interactive layers for the current user. Without `libatomic1` it stops early and names the package.
+- On Debian 13 with `git`, `curl` and `libatomic1` (Node 26 needs that library; install what is missing by hand with `apt install`): `./install.sh`. It needs no sudo and installs no apps or system packages; it sets up the base and interactive layers for the current user, installs omp and sets up the nightly update timer. Without a prerequisite it stops early and names the package.
 - Config only, on either system (no sudo, no prompt, no installs, safe to repeat): `install/config.sh`.
 
 Never run either against a home directory you care about just to try it. Use a throwaway home: `HOME=$(mktemp -d) install/config.sh`.
@@ -29,7 +29,7 @@ install/hooks.sh
 ## Review
 
 - Run `./check.sh`; it needs no login and no sample data.
-- Debian: in a throwaway Debian 13 (a container is enough) with `git`, `curl` and `libatomic1`, run `./install.sh` as a normal user, then `tests/e2e.sh`.
+- Debian: in a throwaway Debian 13 (a container is enough) with `git`, `curl` and `libatomic1`, run `./install.sh` as a normal user, then `tests/e2e.sh`. It installs omp from the network, and its output says whether lingering is on.
 - Mac: run `./install.sh` and look at the result: the installed apps, the changed setting, `~/.zshrc`, the loaded LaunchAgents.
 
 The repo is public: no secret, token, private hostname or private project name goes in a tracked file.
@@ -50,10 +50,10 @@ dotfiles/
 ├── .github/        # workflows/check.yml (CI)
 ├── docs/           # PRODUCT, ARCHITECTURE, features/ (specs), adr/
 ├── ghostty/        # config (Mac)
-├── git/            # .gitconfig, .gitignore_global, lfs.gitconfig (Mac)
+├── git/            # .gitconfig, .gitignore_global
 ├── homebrew/       # Brewfile (Mac-only packages and apps)
-├── install/        # config.sh, prereqs.sh, hooks.sh, macos.sh, hostname.sh, LaunchAgent plists
-├── mise/           # global.toml (machine-wide tools), default-npm-packages (Mac)
+├── install/        # config.sh, prereqs.sh, omp.sh, nightly.sh, hooks.sh, macos.sh, hostname.sh, LaunchAgent plists, systemd units
+├── mise/           # global.toml (machine-wide tools)
 ├── nvim/           # init.lua
 ├── shell/          # env.sh (base), interactive.bash, interactive.zsh
 ├── tests/          # static, config and end-to-end tests, run by check.sh and CI
@@ -69,19 +69,13 @@ Base and interactive go on every machine; workstation is Mac only. `docs/ARCHITE
 
 ## How config reaches a machine
 
-`install/config.sh` is the only place that links or includes config. Nothing a tool writes may land in this repo, so:
-
-- A file a tool writes to (`~/.gitconfig`, the shell's rc files, mise's `config.toml`) is never a link into the repo. It stays the machine's own, and `install/config.sh` keeps a marked `dotfiles` block in it that includes or sources the tracked file.
-- A file no tool writes to (`nvim/init.lua`, `ghostty/config`) is linked.
-- A file the tool rewrites wholesale (Zed's settings) is copied once.
-
-A machine's own differences go in untracked files, never in the repo: `~/.gitconfig.local` (identity, signing key), the rc files outside the marked blocks, `~/.config/mise/config.toml` (extra tools), `~/.config/dotfiles/local.env` (the Mac's hostname).
+`install/config.sh` is the only place that links or includes config, and nothing a tool writes may land in this repo; which files are linked, included or copied, and where a machine's own differences go, is in `docs/ARCHITECTURE.md` ("How config reaches the machine").
 
 ## Adding a new tool
 
 1. A command-line tool every machine needs: one line in `mise/global.toml`. A tool only some projects need belongs in those projects' own mise config, not here.
 2. A Mac app or Mac-only package: `homebrew/Brewfile`. A tool is never in both lists.
-3. If it has config, add a directory for it and a line in `install/config.sh`, following the rule above for links, blocks and copies.
+3. If it has config, add a directory for it and a line in `install/config.sh`, following the rule in `docs/ARCHITECTURE.md` for links, blocks and copies.
 4. Run `./check.sh`.
 
 ## mise (tools and runtime versions)
@@ -90,7 +84,7 @@ The machine-wide list is `mise/global.toml` (ADR 0001). `install/config.sh` copi
 
 The file is not named `mise/config.toml` because mise would load that as this repo's project config. The repo's own project config is `mise.toml`: the linters and the secret scanner `./check.sh` uses.
 
-Global npm packages to install alongside Node are declared in `mise/default-npm-packages`, symlinked to `~/.default-npm-packages` on the Mac only (a file mise reads automatically when installing/using node, one package per line).
+omp is not in that list: it has its own installer (`install/omp.sh`) and updates itself.
 
 ## Homebrew
 
@@ -99,3 +93,7 @@ Global npm packages to install alongside Node are declared in `mise/default-npm-
 ## LaunchAgents
 
 Plists in `install/` are copied (not symlinked) to `~/Library/LaunchAgents` and loaded with `launchctl bootstrap`. Re-run `install.sh` after editing them. `com.user.brew-maint` runs daily at 03:00 and logs to `~/Library/Logs/brew-maint.log`.
+
+## Debian nightly update
+
+`install/dotfiles-update.service` and `.timer` are copied to `~/.config/systemd/user` and enabled by `install/nightly.sh` (run by `./install.sh`): daily at 03:00 they run `mise self-update` and `mise upgrade`, and append to `~/.local/state/dotfiles/update.log`. Re-run `./install.sh` after editing them. They run while the user is logged out only when lingering is on (`loginctl enable-linger <user>`, as root).
