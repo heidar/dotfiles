@@ -27,6 +27,10 @@ fi
 # mise: per-project tool versions and env files
 if command -v mise >/dev/null 2>&1; then
   eval "$(mise activate bash)"
+  # Activation wraps cd, pushd and popd in functions so it can act the moment the directory
+  # changes. Standard commands stay standard: drop the wrappers. mise still updates the
+  # environment at the next prompt, and its shims pick the right version in between.
+  unset -f cd pushd popd
 fi
 
 # fzf: Ctrl-R fuzzy history, Ctrl-T files, Alt-C directories. Colours are the terminal's own.

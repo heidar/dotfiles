@@ -207,6 +207,13 @@ check "bash: ls is aliased to nothing but a colour flag" sh -c "
   echo \"\$a\"; exit 1"
 check "bash: no aliases other than ls and the user's own" test -z "$(fresh bash -ic 'alias' 2>/dev/null | grep -vE "^alias (ls|ll)=" || true)"
 
+# With mise installed its activation runs (mise becomes a function), and it must not leave cd,
+# pushd or popd wrapped in functions.
+mkdir -p "$H/.local/bin"
+ln -s "$(command -v mise)" "$H/.local/bin/mise"
+kinds=$(fresh bash -ic 'type -t mise cd pushd popd' 2>/dev/null | tr '\n' ' ')
+check "bash with mise active: cd, pushd and popd are still builtins" test "$kinds" = "function builtin builtin builtin "
+
 if [ -n "$ZSH" ]; then
   new_home
   config Darwin >/dev/null

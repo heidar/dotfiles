@@ -37,6 +37,14 @@ fi
 out=$(env -i HOME="$HOME" PATH=/usr/bin:/bin bash -lc 'node --version' 2>&1) || true
 if [[ $out == v26.* ]]; then ok "node is $out"; else bad "node is not 26" "$out"; fi
 
+# An interactive shell on the set-up machine, with mise active: standard commands stay standard.
+out=$(env -i HOME="$HOME" PATH=/usr/bin:/bin TERM=dumb bash -ic 'type -t mise cd cat grep find' 2>/dev/null | tr '\n' ' ') || true
+if [ "$out" = "function builtin file file file " ]; then
+  ok "interactive bash: mise is active; cd is a builtin; cat, grep, find are files"
+else
+  bad "interactive bash: type -t mise cd cat grep find" "$out"
+fi
+
 if [ -n "${E2E_SSH:-}" ]; then
   out=$(ssh -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -p "${E2E_SSH_PORT:-22}" localhost 'command -v rg node' 2>&1) || true
   if [ "$(printf '%s\n' "$out" | grep -c '^/')" -eq 2 ]; then
