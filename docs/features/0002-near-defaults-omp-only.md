@@ -118,7 +118,7 @@ The builder removes these and nothing else. A line not named here stays, unchang
 - Everything not under "Removed, exactly". In particular: the font; the fuzzy finder's look; zsh's history options, completion settings and Ctrl-F binding; `VISUAL` and `core.editor`; every other Ghostty and Zed setting; `nvim/init.lua`.
 - Which apps the Mac has, the Claude and ChatGPT desktop apps included. `install/macos.sh` and `MANUAL_SETUP.md`.
 - `cocoapods`, `mas` and Xcode: they stay. Expo builds for iOS run CocoaPods on the Mac.
-- Claude Code on a machine that wants Orca's usage display. That display reads Claude Code's login, which a timer on the Debian machine keeps fresh. Both stay that machine's own, untracked.
+- Claude Code and Codex on a machine that wants Orca's usage display. That display reads each one's own login; a timer on the Debian machine keeps Claude Code's fresh. The CLIs, their logins and that timer stay that machine's own, untracked.
 - omp's own settings, skills, plugins, logins and updates. The Debian machine's hand-made timers for omp (nightly update, weekly storage clean-up) stay that machine's own.
 - The code that replaces the old installer's links. It goes once the Mac has run the new installer, in a later change.
 - Anything that needs sudo on Debian. `unattended-upgrades` is documented, not installed.
@@ -129,7 +129,7 @@ The builder removes these and nothing else. A line not named here stays, unchang
 - **This builds on `master` with pull request #3** (`cd` stays a builtin in bash), which is merged.
 - **Only what was asked for, or what does nothing, is removed.** A setting that changes how a tool looks or feels stays unless its removal was asked for by name.
 - **omp is installed by its own installer, not from the tool list.** It replaces its own binary when it updates: on the Debian machine its log shows it updating `~/.local/bin/omp` by itself. A copy managed by mise would be changed behind mise's back, or need its updater turned off and an exemption from the 7-day wait. omp's README offers mise only for pinned versions. This is the same exception to ADR 0001 as mise itself on Debian, which its own installer puts in place.
-- **omp does not need the other agent CLIs.** It has its own logins (`omp login anthropic`, `omp login openai-codex`), and neither its docs nor its binary name Claude Code's or Codex's credential file. Codex has been removed from the Debian machine; Claude Code has not.
+- **omp does not need the other agent CLIs.** It has its own logins (`omp login anthropic`, `omp login openai-codex`), and neither its docs nor its binary name Claude Code's or Codex's credential file. The Debian machine keeps both, installed by hand, for Orca's usage display only.
 - **The Mac's own git and curl are enough.** Nothing in the tracked git config needs a newer git than 2.37. Which git a given macOS ships was not checked.
 - **`git-lfs` goes** because no repo is known to use it. A repo that does shows pointer files until it is installed again. A filter that `git lfs install` once wrote to a machine's own `~/.gitconfig` is that machine's; the cleanup below removes it on the Mac.
 - **The env-file ignore rules stay** as a safety net against an agent's `git add -A` in a repo with no ignore file. The cost: such a file is also hidden from `rg` and `fd`.
