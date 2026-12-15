@@ -1,25 +1,62 @@
-# 0002: Near-default configs, a shorter tool list, and omp as the only agent
+# 0002: A shorter tool list, no dead config, and omp as the only agent
 
 Issue: https://github.com/heidar/dotfiles/issues/4
 
 ## Why
 
-Spec 0001 made the setup work on both systems. What it kept was still tuned for one person's taste, and that person now rarely types into these tools: coding agents do. Three things hurt:
+Spec 0001 made the setup work on both systems. Coding agents now do most of the typing in it, and three things hurt:
 
 - **Agents meet behaviour they do not expect.** An interactive shell on a dumb terminal prints a prompt error. Searches with `rg` and `fd` skip `*.log`, `tmp/` and `node_modules/` in every repo, because the global ignore rules name them. On a terminal, `git diff` goes through a pager that prints something that is not a diff.
-- **Config restates defaults or overrides them for a taste nobody exercises.** Zed's panel layout, most of Ghostty's file, the git aliases and the fuzzy finder's look are lines to read, test and keep true, for no one.
-- **Agent tooling was left out of 0001 and is uneven.** The Mac installs two agent CLIs that are not used. The one that is used, omp, is installed and updated by hand on Debian. Nothing updates the Debian machine's tools.
+- **Some config does nothing, or serves a habit that is gone.** Lines that restate a tool's default, git aliases nobody types, a panel layout for an editor that is rarely opened, packages nothing uses.
+- **Agent tooling was left out of 0001 and is uneven.** The Mac installs two agent CLIs that are not used. The one that is used, omp, is installed by hand on Debian. Nothing updates the Debian machine's tools.
 
 ## What changes
 
+Removed is exactly the list under "Removed, exactly" below. Anything not on it stays as it is: the font, the colour schemes, and every setting that changes how a tool looks or feels.
+
 - **Tool list.** `delta` goes. Python is 3.14. A new release of any tool is installed only once it is 7 days old.
 - **omp.** The setup installs omp on both systems, with omp's own installer. omp keeps itself up to date.
-- **Mac packages.** Homebrew no longer installs `git`, `curl`, `git-lfs` or the font: the Mac uses its own git and curl. Claude Code and pi are no longer installed by the setup.
-- **Git.** No aliases, no custom pager, no LFS filter, nothing that restates a default. The global ignore rules hold only what belongs to the person and the machine, plus env files as a safety net.
-- **Shell.** The prompt stays quiet on a dumb terminal. The fuzzy finder keeps only the setting that makes it follow the terminal's colours. zsh loses the options and key binding that did nothing.
-- **Editors and terminal.** Zed and Neovim keep a minimal config: the colour scheme and a few small comforts that are there today. Ghostty keeps two settings.
+- **Mac packages.** Homebrew no longer installs `git`, `curl` or `git-lfs`: the Mac uses its own git and curl. Claude Code and pi are no longer installed by the setup.
+- **Git.** No aliases, no custom pager, no LFS filter. The global ignore rules lose the six patterns that belong to projects.
+- **Shell.** The prompt stays quiet on a dumb terminal.
+- **Zed.** Its panels go back to Zed's default layout.
+- **Lines that do nothing** go from the git, Ghostty, Zed and bash config.
 - **Updates.** The Debian machine updates its tools every night, as the Mac does.
-- **Docs.** `AGENTS.md` is shorter, and how config reaches a machine is explained in one place.
+- **Docs.** How config reaches a machine is explained in one place.
+
+## Removed, exactly
+
+The builder removes these and nothing else. A line not named here stays, unchanged.
+
+### Asked for
+
+| Where | What goes | What is different afterwards |
+|---|---|---|
+| `mise/global.toml` | `delta` | Not installed. |
+| `git/.gitconfig` | `core.pager = delta`, the `[interactive]` section, the `[delta]` section | On a terminal, `git diff` and `git log -p` show git's own coloured diff in `less`. |
+| `git/.gitconfig` | The `[alias]` section: `st`, `co`, `br`, `cm`, `df`, `gr`, `lg`, `amend`, `unstage`, `last` | Those ten short commands no longer exist. |
+| `homebrew/Brewfile` | `brew "git"`, `brew "curl"` | A fresh Mac uses Apple's git and curl. Apple's curl has no HTTP/3. |
+| `shell/env.sh` | The two lines that put Homebrew's curl first on `PATH` | Same. |
+| `homebrew/Brewfile` | `brew "git-lfs"` | Not installed on a fresh Mac. |
+| `git/lfs.gitconfig`, and its include in `install/config.sh` | The whole file | The tracked config sets no LFS filter. |
+| `install.sh` | Step 9, the Claude Code install; the Tailscale note in `README.md` | A fresh Mac gets no Claude Code. |
+| `mise/default-npm-packages`, and its link in `install/config.sh` | The whole file (it names pi) | A fresh Mac gets no pi. |
+| `git/.gitignore_global` | `.AppleDouble`, `.zed/`, `*.swo`, `*.log`, `tmp/`, `node_modules/` | Those files show in `git status`, and `rg` and `fd` find them, unless the project ignores them itself. |
+| `zed/settings.json` | The `dock` setting of `project_panel`, `outline_panel`, `collaboration_panel`, `git_panel` and `agent` | On a Mac with no Zed settings yet, the panels sit where Zed puts them by default. |
+
+### No visible effect
+
+| Where | What goes | Why it does nothing |
+|---|---|---|
+| `git/.gitconfig` | `push.default = simple` | Git's default since 2.0. |
+| `ghostty/config` | `font-size = 13`, `confirm-close-surface = true`, `shell-integration = detect`, `clipboard-read = ask`, `clipboard-paste-protection = true` | Each is Ghostty's default on macOS. |
+| `zed/settings.json` | `ui_font_size: 16`, `buffer_font_size: 15.0`, `favorite_models: []`, `model_parameters: []` | Each is Zed's default. |
+| `shell/interactive.bash` | The macOS branch of the `ls` colour alias | The file is only ever loaded on Linux. |
+
+### Changed, not removed
+
+- `mise/global.toml`: `python = "3.13"` becomes `"3.14"`.
+- `AGENTS.md`: the section "How config reaches a machine" becomes one sentence with the rule and a pointer to `docs/ARCHITECTURE.md`, which already has it. The other docs change only where they describe something on these lists.
 
 ## Acceptance criteria
 
@@ -30,31 +67,29 @@ Spec 0001 made the setup work on both systems. What it kept was still tuned for 
 - `python3 --version` prints 3.14.
 - `delta` is not installed and not mentioned in any tracked file outside `docs/features/` and `docs/adr/`.
 - On a set-up machine, `mise settings get minimum_release_age` prints `7d`.
-- `homebrew/Brewfile` has no `curl`, `git`, `git-lfs` or `font-monaspice-nerd-font`. On a fresh Mac, `command -v git curl` shows the system's own.
+- `homebrew/Brewfile` has no `curl`, `git` or `git-lfs`, and still has the font. On a fresh Mac, `command -v git curl` shows the system's own.
 - `./install.sh` installs no agent CLI other than omp. It has no Claude Code step, `README.md` no longer asks for Tailscale, and `mise/default-npm-packages` and its link in the home directory are gone.
 
 ### Git
 
-- `git config --get-regexp '^alias\.'`, `git config core.pager`, `git config core.editor` and `git config push.default` print nothing that comes from this repo.
+- `git config --get-regexp '^alias\.'`, `git config core.pager` and `git config push.default` print nothing that comes from this repo.
 - On a terminal, `git diff` prints a plain diff through git's default pager.
-- `git var GIT_EDITOR` prints `nvim` in every kind of shell, on both systems. The setup sets no `VISUAL`.
-- Still set: the `zdiff3` conflict style, `push.autoSetupRemote`, `pull.rebase`, `fetch.prune`, `init.defaultBranch`, `diff.colorMoved`, and SSH signing as in 0001.
 - The tracked config sets no LFS filter on either system, and `git/lfs.gitconfig` is gone. Running the config step on a Mac drops the include of it.
-- The tracked ignore rules are exactly `.DS_Store`, `*.swp`, `.env`, `.env.local`, `.env.*.local` and `.claude/settings.local.json`. In a repo with untracked `tmp/a.log` and `node_modules/b.js`, `git status` lists both and `rg --files` finds both.
+- In a repo with untracked `tmp/a.log` and `node_modules/b.js`, `git status` lists both and `rg --files` finds both. `.DS_Store`, `*.swp`, the three env-file patterns and `.claude/settings.local.json` are still ignored.
+- Every other setting in `git/.gitconfig` is as before, `core.editor` included.
 
 ### Shell
 
-- `TERM=dumb bash -ic true` prints nothing about the prompt. The same holds for zsh on the Mac.
-- `FZF_DEFAULT_OPTS` is `--color=16` in both shells. Ctrl-R still opens the fuzzy history search.
-- In zsh, history is still shared between sessions, Ctrl-F is zsh's own, and a command installed after the first shell start gets its completion in the next shell.
+- `TERM=dumb bash -ic true` prints nothing about the prompt. The same holds for zsh on the Mac. On any other terminal the prompt is as before.
 - `shell/interactive.bash` has no macOS branch.
-- Everything 0001 required of the shell still holds: standard commands stay standard, the tools are on the PATH of every kind of shell, the prompt shows the git branch.
+- Nothing else in `shell/interactive.bash` and `shell/interactive.zsh` changes: the fuzzy finder's look, zsh's history options, completion, key bindings and `VISUAL` are as before.
+- Everything 0001 required of the shell still holds.
 
 ### Editors and terminal
 
-- `zed/settings.json` holds only: the Catppuccin theme following light and dark mode, the extension that theme needs, Vim mode, telemetry off, and autosave when focus changes. It is still copied once and then the machine's own. On a Mac with no Zed settings yet, Zed shows that theme without a manual step.
-- `nvim/init.lua` holds only the colours that follow the terminal's theme and the editor options it has today. Lines that do nothing without plugins (the leader key, the sign column) are gone. `nvim` still starts with no network access.
-- `ghostty/config` holds only the theme that follows light and dark mode, and `term = xterm-256color`.
+- `ghostty/config` differs from today only by the five lines named above. The font, the theme, the title bar style, the padding and the rest are as before.
+- `zed/settings.json` differs from today only by the panel layout and the four lines named above. The font, the theme, Vim mode and the rest are as before. It is still copied once and then the machine's own.
+- `nvim/init.lua` is unchanged.
 
 ### Updates
 
@@ -66,7 +101,7 @@ Spec 0001 made the setup work on both systems. What it kept was still tuned for 
 
 ### Docs and checks
 
-- `AGENTS.md` holds how to run, test and review, and the rules. How config reaches a machine is explained once, in `docs/ARCHITECTURE.md`, and the other files point to it.
+- How config reaches a machine is explained once, in `docs/ARCHITECTURE.md`. `AGENTS.md` keeps the rule in one sentence and points there.
 - `docs/ARCHITECTURE.md` says why omp is not in the tool list.
 - `README.md`, `AGENTS.md`, `docs/PRODUCT.md` and `docs/ARCHITECTURE.md` describe nothing that no longer exists.
 - `./check.sh` passes on both systems, and CI still finishes within 5 minutes, including the fresh-Debian install.
@@ -77,6 +112,7 @@ Spec 0001 made the setup work on both systems. What it kept was still tuned for 
 
 ## Out of scope
 
+- Everything not under "Removed, exactly". In particular: the font; the fuzzy finder's look; zsh's history options, completion settings and Ctrl-F binding; `VISUAL` and `core.editor`; every other Ghostty and Zed setting; `nvim/init.lua`.
 - Which apps the Mac has, the Claude and ChatGPT desktop apps included. `install/macos.sh` and `MANUAL_SETUP.md`.
 - `cocoapods`, `mas` and Xcode: they stay. Expo builds for iOS run CocoaPods on the Mac.
 - Claude Code on a machine that wants Orca's usage display. That display reads Claude Code's login, which a timer on the Debian machine keeps fresh. Both stay that machine's own, untracked.
@@ -88,14 +124,13 @@ Spec 0001 made the setup work on both systems. What it kept was still tuned for 
 ## Assumptions
 
 - **This builds on `master` with pull request #3** (`cd` stays a builtin in bash), which is merged.
+- **Only what was asked for, or what does nothing, is removed.** A setting that changes how a tool looks or feels stays unless its removal was asked for by name.
 - **omp is installed by its own installer, not from the tool list.** It replaces its own binary when it updates: on the Debian machine its log shows it updating `~/.local/bin/omp` by itself. A copy managed by mise would be changed behind mise's back, or need its updater turned off and an exemption from the 7-day wait. omp's README offers mise only for pinned versions. This is the same exception to ADR 0001 as mise itself on Debian, which its own installer puts in place.
-- **omp does not need the other agent CLIs.** It has its own logins (`omp login anthropic`, `omp login openai-codex`), and neither its docs nor its binary name Claude Code's or Codex's credential file. Not tested by removing them.
-- **Zed and Neovim keep a minimal config, as asked.** Zed's panel layout, fonts, sizes, tab size and search settings go back to Zed's defaults. An existing Mac keeps its own Zed settings file unless it is deleted before the setup runs.
-- **Ghostty keeps `term = xterm-256color`** so that a machine reached over ssh always knows the terminal, and the light and dark theme. Its built-in font has the prompt's symbols, and Zed no longer names a font, so the font package goes.
-- **The Mac's own git and curl are enough.** Nothing in the tracked git config needs a newer git than macOS ships, and nothing needs HTTP/3 from curl.
+- **omp does not need the other agent CLIs.** It has its own logins (`omp login anthropic`, `omp login openai-codex`), and neither its docs nor its binary name Claude Code's or Codex's credential file. Codex has been removed from the Debian machine; Claude Code has not.
+- **The Mac's own git and curl are enough.** Nothing in the tracked git config needs a newer git than 2.37. Which git a given macOS ships was not checked.
 - **`git-lfs` goes** because no repo is known to use it. A repo that does shows pointer files until it is installed again. A filter that `git lfs install` once wrote to a machine's own `~/.gitconfig` is that machine's; the cleanup below removes it on the Mac.
 - **The env-file ignore rules stay** as a safety net against an agent's `git add -A` in a repo with no ignore file. The cost: such a file is also hidden from `rg` and `fd`.
-- **All git aliases go**, `lg` included.
+- **Zed's settings are copied once.** A Mac that already has a Zed settings file keeps it, panel layout included, unless the file is deleted before the setup runs.
 - **The Debian nightly job is a systemd user timer**, the counterpart of the Mac's LaunchAgent. It runs while the user is logged out only when lingering is on for that user.
 
 ## Cleanup by hand
@@ -108,13 +143,13 @@ Debian machine:
 mise uninstall delta
 ```
 
+Python 3.13 stays installed until no project's virtual environment was made with it; then `mise uninstall python@3.13`.
+
 Mac:
 
 ```sh
 git lfs uninstall                 # removes the filter git-lfs wrote to ~/.gitconfig
 brew uninstall git-lfs git curl   # leave any that brew says something else needs
-# optional: nothing in the setup names the font any more, but it does no harm installed
-brew uninstall --cask font-monaspice-nerd-font
 mise uninstall delta
 npm uninstall -g @earendil-works/pi-coding-agent
 rm -f ~/.default-npm-packages
@@ -122,10 +157,8 @@ rm -f ~/.default-npm-packages
 rm -f ~/.local/bin/claude && rm -rf ~/.local/share/claude
 ```
 
-Python 3.13 stays installed until no project's virtual environment was made with it; then `mise uninstall python@3.13`.
-
 ## Slices
 
-### 1: Near-default configs, the shorter tool list, omp on both systems and nightly updates on Debian
+### 1: The shorter tool list, the removals, omp on both systems and nightly updates on Debian
 
 The criteria above are this slice's.
