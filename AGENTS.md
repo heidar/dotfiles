@@ -1,9 +1,36 @@
 # Repo structure and conventions
 
+What it is and how it is built: `docs/PRODUCT.md`, `docs/ARCHITECTURE.md`.
+
+## Run
+
+On a Mac (Apple Silicon), signed in to the App Store: `./install.sh`. It asks for sudo, changes system settings and restarts Finder and the Dock. It does not run on Linux.
+
+## Test
+
+There is no test suite and no CI. The only check is syntax:
+
+```sh
+bash -n install.sh && bash -n install/macos.sh
+```
+
+## Review
+
+A change is reviewed by running `./install.sh` on a Mac and looking at the result: the symlink, the installed package, the changed setting. There is no sample data and no login. The repo is public: no secret, token, private hostname or private project name goes in a tracked file.
+
+## Supercharge
+
+```yaml
+issues: github
+docs: docs
+ci_budget: 5m
+```
+
 ## Layout
 
 ```
 dotfiles/
+├── docs/           # PRODUCT, ARCHITECTURE, features/ (specs), adr/
 ├── ghostty/        # config
 ├── git/            # .gitconfig, .gitignore_global
 ├── homebrew/       # Brewfile
