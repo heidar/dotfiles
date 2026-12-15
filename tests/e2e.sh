@@ -107,7 +107,7 @@ case $(uname -s) in
     commands=$(grep -hv '^#' "$units"/dotfiles-update.*)
     envfile=$HOME/.config/dotfiles/update.env
     if grep -q 'self-update --yes' "$units/dotfiles-update.service" && grep -q 'upgrade --yes' "$units/dotfiles-update.service" && [ -x "$(sed -n 's/^MISE_BIN=//p' "$envfile")" ] && ! grep -qiw omp <<<"$commands $(cat "$envfile")"; then
-      ok "the nightly update runs mise self-update and mise upgrade of the listed tools with this machine's mise, and does not name omp"
+      ok "the nightly update runs mise self-update and mise upgrade with this machine's mise, and does not name omp"
     else
       bad "the installed update service is not as expected"
     fi
