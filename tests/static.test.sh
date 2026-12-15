@@ -15,17 +15,25 @@ bad() {
 }
 
 # Specs and decisions keep a record of what was removed and why, so they may name it.
-# This file lists the names itself.
 files=()
 while IFS= read -r f; do
   [ -f "$f" ] || continue
   case $f in
-    docs/features/* | docs/adr/* | tests/static.test.sh) continue ;;
+    docs/features/* | docs/adr/*) continue ;;
   esac
   files+=("$f")
 done < <(git ls-files --cached --others --exclude-standard)
 
-REMOVED='antidote|bat|bat-extras|btop|direnv|eza|ffmpeg|httpie|imagemagick|lazygit|libyaml|lnav|overmind|pam-reattach|postgresql|zoxide'
+# The names come from the spec's "Removed" criterion, so no file outside docs/features names them.
+SPEC=docs/features/0001-simplify-agent-friendly.md
+# shellcheck disable=SC2016 # backticks are the markdown being read
+REMOVED=$(grep -m 1 'Not installed and not mentioned' "$SPEC" | grep -o '`[^`]*`' | tr -d '`' | paste -s -d '|' -)
+if [ -z "$REMOVED" ]; then
+  bad "no list of removed tools found in $SPEC"
+  REMOVED='^$'
+fi
+# also as library or file names, which use underscores instead of hyphens
+REMOVED="$REMOVED|$(tr - _ <<<"$REMOVED")"
 hits=$(grep -nwiE -- "$REMOVED" "${files[@]}" /dev/null || true)
 if [ -z "$hits" ]; then
   ok "no removed tool is mentioned in a tracked file"
@@ -38,6 +46,9 @@ if [ -z "$hits" ]; then ok "Ruby, Terraform and the AWS CLI are not in the machi
 
 hits=$(grep -nE '^\[(credential|safe)' git/.gitconfig || true)
 if [ -z "$hits" ]; then ok "git/.gitconfig has no credential or safe-directory section"; else bad "git/.gitconfig has a machine-specific section" "$hits"; fi
+
+hits=$(grep -nE '^\[filter' git/.gitconfig || true)
+if [ -z "$hits" ]; then ok "git/.gitconfig has no Git LFS filter (it is for machines that install git-lfs)"; else bad "git/.gitconfig requires a filter Debian lacks" "$hits"; fi
 
 hits=$(grep -nE '^[[:space:]]*gpgsign' git/.gitconfig || true)
 if [ -z "$hits" ]; then ok "git/.gitconfig does not force signing"; else bad "git/.gitconfig forces signing" "$hits"; fi
@@ -57,6 +68,8 @@ while read -r tool; do
 done < <(sed -n '/^\[tools\]/,/^\[/p' mise/global.toml | sed -nE 's/^"?([A-Za-z0-9_.:/-]+)"?[[:space:]]*=.*/\1/p')
 if [ -z "$dups" ]; then ok "no tool is both in mise's list and in the Brewfile"; else bad "tools in both lists:$dups"; fi
 
+if grep -qE '^node = "26"' mise/global.toml; then ok "Node is pinned to 26"; else bad "mise/global.toml does not pin Node 26"; fi
+
 # Everything the ADR says comes from mise is in the list.
 missing=
 for tool in ripgrep fd jq gh fzf starship delta neovim tmux uv node python; do
@@ -64,12 +77,9 @@ for tool in ripgrep fd jq gh fzf starship delta neovim tmux uv node python; do
 done
 if [ -z "$missing" ]; then ok "the machine-wide mise list holds the common minimum"; else bad "missing from mise/global.toml:$missing"; fi
 
-for tool in shellcheck shfmt gitleaks; do
-  if grep -qE "^${tool}[[:space:]]*=" mise.toml; then ok "the repo's own mise.toml declares $tool"; else bad "mise.toml does not declare $tool"; fi
+for tool in shellcheck shfmt gitleaks github:romkatv/zsh-bin; do
+  if grep -qE "^\"?${tool}\"?[[:space:]]*=" mise.toml; then ok "the repo's own mise.toml declares $tool"; else bad "mise.toml does not declare $tool"; fi
 done
-
-hits=$(grep -n 'pam_reattach' "${files[@]}" /dev/null || true)
-if [ -z "$hits" ]; then ok "Touch ID setup does not use pam_reattach"; else bad "pam_reattach is still referenced" "$hits"; fi
 
 echo
 [ "$FAILS" -eq 0 ] && echo "static checks passed" || echo "$FAILS static check(s) failed"

@@ -2,9 +2,9 @@
 # projects need is declared in those projects' own mise config. A machine that wants more
 # everywhere adds it to its own ~/.config/mise/config.toml.
 [tools]
-# Node 24 is an LTS line. Official builds of later majors need libatomic.so.1, an apt package that
-# a minimal Debian lacks, and installing it needs sudo.
-node = "24"
+# Node's official Linux build needs libatomic.so.1 (Debian: libatomic1), a prerequisite that
+# install/prereqs.sh checks for.
+node = "26"
 python = "3.13"
 uv = "latest"
 ripgrep = "latest"

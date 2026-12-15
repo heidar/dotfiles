@@ -15,7 +15,10 @@ if [ -z "${DOTFILES_CHECK_INSIDE:-}" ]; then
   fi
   # Running this script already means trusting this repo's mise.toml.
   export MISE_TRUSTED_CONFIG_PATHS="$PWD"
-  exec mise exec shellcheck shfmt gitleaks -- env DOTFILES_CHECK_INSIDE=1 bash "$0" "$@"
+  # zsh is only checked for syntax, by a static build, when the machine has none (stock Debian).
+  tools=(shellcheck shfmt gitleaks)
+  command -v zsh >/dev/null 2>&1 || tools+=(github:romkatv/zsh-bin)
+  exec mise exec "${tools[@]}" -- env DOTFILES_CHECK_INSIDE=1 bash "$0" "$@"
 fi
 
 # Shell scripts: by extension or by shebang. zsh is checked for syntax only: shellcheck and
@@ -45,12 +48,8 @@ shellcheck "${bash_scripts[@]}"
 step "shfmt"
 shfmt -i 2 -ci -d "${bash_scripts[@]}"
 
-if command -v zsh >/dev/null 2>&1; then
-  step "zsh -n (${#zsh_scripts[@]} scripts)"
-  for f in "${zsh_scripts[@]}"; do zsh -n "$f"; done
-else
-  echo "zsh is not installed: skipping the zsh syntax check"
-fi
+step "zsh -n (${#zsh_scripts[@]} scripts)"
+for f in "${zsh_scripts[@]}"; do zsh -n "$f"; done
 
 step "tracked files"
 bash tests/static.test.sh
@@ -58,7 +57,13 @@ bash tests/static.test.sh
 step "config-only step"
 bash tests/config.test.sh
 
-step "secrets in history"
-gitleaks git --redact --no-banner --log-level warn
+step "secrets in history and commit messages"
+bash tests/scan-history.sh .
+
+if [ "$(git config core.hooksPath || true)" != .githooks ]; then
+  echo
+  echo "note: this clone's git hooks are off, so a commit is not scanned for secrets before it is made."
+  echo "      Turn them on once with: install/hooks.sh"
+fi
 
 printf '\nAll checks passed.\n'

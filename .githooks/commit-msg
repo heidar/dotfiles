@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Refuses a commit whose message holds something shaped like a token or private key.
+# gitleaks only matches file changes in a commit, so the message is scanned as text.
+# Turned on per clone by install/hooks.sh.
+set -euo pipefail
+
+# Lines starting with # are git's own template, not part of the message.
+sed '/^#/d' "$1" | "$(dirname "${BASH_SOURCE[0]}")/run-gitleaks" stdin --redact --no-banner

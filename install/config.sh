@@ -5,7 +5,8 @@
 # Nothing a tool writes may land in this repo, so a tool's own config file is never a link into
 # it. The files tools write to (~/.gitconfig, the shell's rc files, mise's config.toml) stay
 # the machine's own, and the repo's config is pulled in from them:
-#   git   ~/.gitconfig includes git/.gitconfig
+#   git   ~/.gitconfig includes git/.gitconfig (and, on the Mac, git/lfs.gitconfig); the ignore
+#         rules are a marked block in ~/.config/git/ignore beside the machine's own rules
 #   bash  ~/.profile and ~/.bashrc source shell/env.sh; ~/.bashrc sources shell/interactive.bash
 #   zsh   ~/.zshenv, ~/.zprofile and ~/.zshrc source shell/ (Mac)
 #   mise  ~/.config/mise/conf.d/dotfiles.toml is a generated copy of mise/global.toml, beside the
@@ -14,6 +15,9 @@
 #         write into the repo.
 # Machine-specific differences live in those untracked files and in ~/.gitconfig.local and
 # ~/.config/dotfiles/local.env.
+#
+# A machine set up by the old installer has links into an older checkout, possibly in another
+# directory. Those are replaced by plain files before anything is written to them.
 set -euo pipefail
 
 DOTFILES_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -36,21 +40,32 @@ link() {
   ln -s "$src" "$dest"
 }
 
-# drop_repo_link <dest>: remove dest if it is a link into this repo (what the old installer made).
-drop_repo_link() {
-  local dest=$1 target
-  if [ -L "$dest" ]; then
-    target=$(readlink "$dest")
-    case $target in
-      "$DOTFILES_DIR"/*) rm "$dest" ;;
-    esac
-  fi
+# drop_legacy_link <dest> <path>: remove dest if it is a link to a file the old installer linked
+# from a checkout of this repo: <path> relative to the checkout, in any directory.
+drop_legacy_link() {
+  local dest=$1 path=$2 target
+  [ -L "$dest" ] || return 0
+  target=$(readlink "$dest")
+  case $target in
+    */"$path" | "$path") rm "$dest" ;;
+  esac
 }
 
 # seed <src> <dest>: dest is a plain file the machine owns; copied from src only when absent.
+# A link in its place (the old installer's) becomes a file with the content it showed.
 seed() {
-  local src=$1 dest=$2
-  drop_repo_link "$dest"
+  local src=$1 dest=$2 tmp
+  if [ -L "$dest" ]; then
+    if [ -f "$dest" ]; then
+      tmp=$(mktemp)
+      cat "$dest" >"$tmp"
+      rm "$dest"
+      cat "$tmp" >"$dest"
+      rm -f "$tmp"
+    else
+      rm "$dest"
+    fi
+  fi
   if [ ! -e "$dest" ]; then
     mkdir -p "$(dirname "$dest")"
     cp "$src" "$dest"
@@ -65,7 +80,6 @@ ensure_block() {
   local begin="# >>> dotfiles $id >>>" end="# <<< dotfiles $id <<<"
   local tmp
   tmp=$(mktemp)
-  drop_repo_link "$file"
   [ -e "$file" ] || : >"$file"
   if grep -qxF "$begin" "$file"; then
     TEXT=$text awk -v b="$begin" -v e="$end" '
@@ -78,6 +92,8 @@ ensure_block() {
     cat "$file" >>"$tmp"
   else
     cat "$file" >"$tmp"
+    # the block starts on its own line even when the file's last line has no newline
+    if [ -s "$file" ] && [ -n "$(tail -c 1 "$file")" ]; then echo >>"$tmp"; fi
     printf '%s\n%s\n%s\n' "$begin" "$text" "$end" >>"$tmp"
   fi
   # cat, not mv: keeps the file's mode and any link it is behind
@@ -90,26 +106,46 @@ source_line() { # source_line <file>
 }
 
 # --- git ---------------------------------------------------------------------------------
-# ~/.gitconfig stays the machine's own: `git config --global` and tools write there.
-ensure_block "$HOME/.gitconfig" top git "$(printf '[include]\n\tpath = %s' "$DOTFILES_DIR/git/.gitconfig")"
-link "$DOTFILES_DIR/git/.gitignore_global" "$HOME/.config/git/ignore"
-drop_repo_link "$HOME/.gitignore_global"
-# A machine that names a signing key signs its commits; one without commits unsigned.
-if [ -n "$(git config --file "$HOME/.gitconfig" --includes --get user.signingkey || true)" ] &&
-  [ -z "$(git config --file "$HOME/.gitconfig" --includes --get commit.gpgsign || true)" ]; then
-  git config --file "$HOME/.gitconfig.local" commit.gpgsign true
+# ~/.gitconfig stays the machine's own: `git config --global` and tools write there. Includes
+# come first, so anything the machine sets itself wins.
+signing_file=$HOME/.config/dotfiles/signing.gitconfig
+git_includes=$(printf '[include]\n\tpath = %s\n\tpath = %s' "$signing_file" "$DOTFILES_DIR/git/.gitconfig")
+if [ "$OS" = Darwin ]; then
+  # Git LFS is installed on the Mac only; its filter is required, so Debian must not get it.
+  git_includes=$(printf '%s\n\tpath = %s' "$git_includes" "$DOTFILES_DIR/git/lfs.gitconfig")
+fi
+drop_legacy_link "$HOME/.gitconfig" git/.gitconfig
+ensure_block "$HOME/.gitconfig" top git "$git_includes"
+
+# A machine that names a signing key signs its commits; one without commits unsigned. This is
+# decided on every run: the file turning signing on exists only while a key is named, and it is
+# included before everything else, so a commit.gpgsign the machine sets itself wins.
+mkdir -p "$(dirname "$signing_file")"
+if [ -n "$(git config --file "$HOME/.gitconfig" --includes --get user.signingkey || true)" ]; then
+  tmp=$(mktemp)
+  printf '# Generated by install/config.sh: a signing key is named, so sign commits.\n[commit]\n\tgpgsign = true\n' >"$tmp"
+  cmp -s "$tmp" "$signing_file" || cat "$tmp" >"$signing_file"
+  rm -f "$tmp"
+else
+  rm -f "$signing_file"
 fi
 
+# Ignore rules: git's default file, with the tracked rules as a block beside the machine's own.
+drop_legacy_link "$HOME/.gitignore_global" git/.gitignore_global
+drop_legacy_link "$HOME/.config/git/ignore" git/.gitignore_global
+mkdir -p "$HOME/.config/git"
+ensure_block "$HOME/.config/git/ignore" bottom ignore "$(cat "$DOTFILES_DIR/git/.gitignore_global")"
+
 # --- shell environment: every kind of shell -------------------------------------------------
+env_line=$(source_line "$DOTFILES_DIR/shell/env.sh")
 if [ "$OS" = Darwin ]; then
-  env_line=$(source_line "$DOTFILES_DIR/shell/env.sh")
+  drop_legacy_link "$HOME/.zshrc" zsh/.zshrc
+  drop_legacy_link "$HOME/.zsh_plugins.txt" zsh/.zsh_plugins.txt
   ensure_block "$HOME/.zshenv" top env "$env_line"
   # /etc/zprofile reorders PATH on a login shell, so it is set again after it
   ensure_block "$HOME/.zprofile" top env "$env_line"
   ensure_block "$HOME/.zshrc" bottom interactive "$(source_line "$DOTFILES_DIR/shell/interactive.zsh")"
-  drop_repo_link "$HOME/.zsh_plugins.txt"
 else
-  env_line=$(source_line "$DOTFILES_DIR/shell/env.sh")
   # At the top of ~/.bashrc, before the distribution's "not interactive, return": ssh runs
   # `bash -c` as a non-interactive shell that still reads it.
   ensure_block "$HOME/.bashrc" top env "$env_line"
@@ -123,8 +159,8 @@ fi
 # The tracked tool list is read beside the machine's own. It is a copy, rewritten when the
 # tracked list changes; the machine's own tools go in ~/.config/mise/config.toml.
 mise_dir=$HOME/.config/mise
-drop_repo_link "$mise_dir/config.toml"
-drop_repo_link "$mise_dir/conf.d/dotfiles.toml"
+drop_legacy_link "$mise_dir/config.toml" mise/config.toml
+drop_legacy_link "$mise_dir/conf.d/dotfiles.toml" mise/global.toml
 mkdir -p "$mise_dir/conf.d"
 tmp=$(mktemp)
 {
@@ -145,10 +181,4 @@ if [ "$OS" = Darwin ]; then
   link "$DOTFILES_DIR/ghostty/config" "$HOME/.config/ghostty/config"
   # Zed rewrites its settings, so the machine gets its own copy to start from.
   seed "$DOTFILES_DIR/zed/settings.json" "$HOME/.config/zed/settings.json"
-fi
-
-# --- this repo's own commits ------------------------------------------------------------------
-# Refuse commits that add a token or private key. A clone without .git (a tarball) has no hooks.
-if [ -e "$DOTFILES_DIR/.git" ]; then
-  git -C "$DOTFILES_DIR" config core.hooksPath .githooks
 fi

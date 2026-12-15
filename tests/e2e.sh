@@ -34,6 +34,9 @@ else
   bad "login shell: the tools run" "$out"
 fi
 
+out=$(env -i HOME="$HOME" PATH=/usr/bin:/bin bash -lc 'node --version' 2>&1) || true
+if [[ $out == v26.* ]]; then ok "node is $out"; else bad "node is not 26" "$out"; fi
+
 if [ -n "${E2E_SSH:-}" ]; then
   out=$(ssh -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -p "${E2E_SSH_PORT:-22}" localhost 'command -v rg node' 2>&1) || true
   if [ "$(printf '%s\n' "$out" | grep -c '^/')" -eq 2 ]; then

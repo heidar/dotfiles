@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Sets up this machine. Safe to run again.
-#   Debian: the base and interactive layers. No sudo, nothing personal. Needs git and curl.
+#   Debian: the base and interactive layers. No sudo, nothing personal. Needs git, curl and
+#           libatomic1 installed first (install/prereqs.sh checks).
 #   Mac:    all three layers, plus apps, macOS settings and LaunchAgents. Asks for sudo.
 # To put only the config in place (no sudo, no installs): install/config.sh
 set -euo pipefail
@@ -21,12 +22,7 @@ if [ "$OS" = Linux ]; then
   # --------------------------------------
   # Debian: base and interactive layers, as the current user
   # --------------------------------------
-  for tool in git curl; do
-    command -v "$tool" >/dev/null 2>&1 || {
-      echo "install.sh: $tool is needed first (apt install $tool)." >&2
-      exit 1
-    }
-  done
+  bash "$DOTFILES_DIR/install/prereqs.sh"
 
   echo "==> Installing mise..."
   if ! command -v mise >/dev/null 2>&1; then

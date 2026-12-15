@@ -83,6 +83,11 @@ repo_state() {
   git -C "$REPO" status --porcelain --untracked-files=all
 }
 
+# zsh is the Mac's shell; a machine without one (stock Debian) runs these tests with the static
+# build ./check.sh provides.
+ZSH=$(command -v zsh || true)
+
+refused() { ! "$@"; }
 has_line() { grep -qxF -- "$1" "$2"; }
 on_path() { case ":$1:" in *":$2:"*) return 0 ;; *) return 1 ;; esac; }
 
@@ -111,7 +116,6 @@ new_home
 env HOME="$H" PATH="$STUBS:$PATH" bash "$REPO/install/config.sh" </dev/null >/dev/null 2>&1
 if [ "$(uname -s)" = Darwin ]; then native=.zshenv; else native=.bashrc; fi
 check "the system is detected without an override (expects $native)" test -s "$H/$native"
-check "the repo's own commits are checked by the pre-commit hook" test "$(git -C "$REPO" config core.hooksPath)" = .githooks
 
 # --------------------------------------------------------------------------
 echo "# tools writing to their own config never write into the repo"
@@ -175,12 +179,14 @@ nonint=$(fresh bash -c '. "$HOME/.bashrc"; echo "$PATH"')
 check "non-interactive bash reading ~/.bashrc has mise shims despite Debian's early return" on_path "$nonint" "$shims"
 check "EDITOR is nvim in a login shell" test "$(fresh bash -lc 'echo "$EDITOR"')" = nvim
 
-if command -v zsh >/dev/null 2>&1; then
+if [ -n "$ZSH" ]; then
   new_home
   config Darwin >/dev/null
-  zc=$(fresh zsh -c 'echo "$PATH"')
+  # shellcheck disable=SC2016 # the shell under test expands it
+  zc=$(fresh "$ZSH" -c 'echo "$PATH"')
   check "zsh -c has mise shims on PATH" on_path "$zc" "$H/.local/share/mise/shims"
-  zl=$(fresh zsh -lc 'echo "$PATH"')
+  # shellcheck disable=SC2016
+  zl=$(fresh "$ZSH" -lc 'echo "$PATH"')
   check "zsh login shell has mise shims on PATH" on_path "$zl" "$H/.local/share/mise/shims"
 else
   echo "skip - zsh is not installed: zsh environment checks"
@@ -201,12 +207,12 @@ check "bash: ls is aliased to nothing but a colour flag" sh -c "
   echo \"\$a\"; exit 1"
 check "bash: no aliases other than ls and the user's own" test -z "$(fresh bash -ic 'alias' 2>/dev/null | grep -vE "^alias (ls|ll)=" || true)"
 
-if command -v zsh >/dev/null 2>&1; then
+if [ -n "$ZSH" ]; then
   new_home
   config Darwin >/dev/null
-  zk=$(fresh zsh -ic 'whence -w cd cat grep find' 2>/dev/null | tr '\n' ' ')
+  zk=$(fresh "$ZSH" -ic 'whence -w cd cat grep find' 2>/dev/null | tr '\n' ' ')
   check "zsh: cd is a builtin; cat, grep, find are commands" test "$zk" = "cd: builtin cat: command grep: command find: command "
-  za=$(fresh zsh -ic 'alias' 2>/dev/null | grep -vE '^(run-help|which-command)=' || true) # zsh's own
+  za=$(fresh "$ZSH" -ic 'alias' 2>/dev/null | grep -vE '^(run-help|which-command)=' || true) # zsh's own
   check "zsh: the only alias is a colour flag on ls" test "$za" = "ls='ls -G'"
 fi
 
@@ -219,51 +225,133 @@ ssh-keygen -q -t ed25519 -N '' -C test -f "$H/signing_key" >/dev/null
 repo=$TMP/signed
 git init -q "$repo"
 printf '[user]\n\tname = Test\n\temail = test@example.invalid\n' >"$H/.gitconfig.local"
-unsigned=$(
-  cd "$repo"
-  HOME="$H" git commit -q --allow-empty -m unsigned 2>&1 && HOME="$H" git cat-file commit HEAD
-)
-check "no signing key: commit succeeds, unsigned, no error" sh -c "! printf '%s' \"\$1\" | grep -q gpgsig && ! printf '%s' \"\$1\" | grep -qi 'error\|fatal'" _ "$unsigned"
+
+commit_state() { # commit_state <message>: commit in $repo as $H; print the commit, or the error
+  (
+    cd "$repo"
+    HOME="$H" git commit -q --allow-empty -m "$1" 2>&1 && HOME="$H" git cat-file commit HEAD
+  )
+}
+is_signed() { grep -q '^gpgsig -----BEGIN SSH SIGNATURE' <<<"$1"; }
+is_clean() { ! grep -qi 'error\|fatal\|gpgsig' <<<"$1"; }
+
+check "no signing key: commit succeeds, unsigned, no error" is_clean "$(commit_state unsigned)"
 printf '\tsigningkey = %s\n' "$H/signing_key.pub" >>"$H/.gitconfig.local"
 config Linux >/dev/null
-signed=$(
-  cd "$repo"
-  HOME="$H" git commit -q --allow-empty -m signed 2>&1 && HOME="$H" git cat-file commit HEAD
-)
-check "signing key in the local config: commit is signed" sh -c "printf '%s' \"\$1\" | grep -q '^gpgsig -----BEGIN SSH SIGNATURE'" _ "$signed"
-check "enabling signing from the key is idempotent" sh -c "[ \"\$(grep -c gpgsign '$H/.gitconfig.local')\" = 1 ]"
+check "signing key in the local config: commit is signed" is_signed "$(commit_state signed)"
+snapshot >"$TMP/snap1"
+config Linux >/dev/null
+snapshot >"$TMP/snap2"
+check "turning signing on from the key is idempotent" diff "$TMP/snap1" "$TMP/snap2"
+
+# remove the key from the local config and run setup again: the machine commits unsigned
+printf '[user]\n\tname = Test\n\temail = test@example.invalid\n' >"$H/.gitconfig.local"
+config Linux >/dev/null
+check "the key is removed and setup run again: commit succeeds, unsigned, no error" is_clean "$(commit_state unsigned-again)"
+
+# an explicit commit.gpgsign = false wins over what setup would turn on
+printf '[user]\n\tname = Test\n\temail = test@example.invalid\n\tsigningkey = %s\n[commit]\n\tgpgsign = false\n' "$H/signing_key.pub" >"$H/.gitconfig.local"
+config Linux >/dev/null
+check "a key and an explicit gpgsign = false: commit is unsigned" is_clean "$(commit_state explicit-off)"
 
 # --------------------------------------------------------------------------
-echo "# a Mac set up by the old installer is moved over without writing into the repo"
+echo "# a Mac set up by the old installer is moved over without writing into any checkout"
 
+# The old installer linked into whichever checkout it ran from: here an older one, elsewhere.
 new_home
-mkdir -p "$H/.config/mise" "$H/.config/zed"
-ln -s "$REPO/zsh/.zshrc" "$H/.zshrc"
-ln -s "$REPO/zsh/.zsh_plugins.txt" "$H/.zsh_plugins.txt"
-ln -s "$REPO/git/.gitconfig" "$H/.gitconfig"
-ln -s "$REPO/git/.gitignore_global" "$H/.gitignore_global"
-ln -s "$REPO/mise/config.toml" "$H/.config/mise/config.toml"
-ln -s "$REPO/zed/settings.json" "$H/.config/zed/settings.json"
+OLD=$TMP/old-checkout-$n
+mkdir -p "$OLD/zsh" "$OLD/git" "$OLD/mise" "$OLD/zed" "$H/.config/mise" "$H/.config/zed" "$H/.config/git"
+echo 'source plugin-manager' >"$OLD/zsh/.zshrc"
+echo 'zsh-users/zsh-autosuggestions' >"$OLD/zsh/.zsh_plugins.txt"
+printf '[core]\n\teditor = nvim\n' >"$OLD/git/.gitconfig"
+echo '.DS_Store' >"$OLD/git/.gitignore_global"
+printf '[tools]\nruby = "latest"\n' >"$OLD/mise/config.toml"
+echo '{"vim_mode": true}' >"$OLD/zed/settings.json"
+ln -s "$OLD/zsh/.zshrc" "$H/.zshrc"
+ln -s "$OLD/zsh/.zsh_plugins.txt" "$H/.zsh_plugins.txt"
+ln -s "$OLD/git/.gitconfig" "$H/.gitconfig"
+ln -s "$OLD/git/.gitignore_global" "$H/.gitignore_global"
+ln -s "$OLD/mise/config.toml" "$H/.config/mise/config.toml"
+ln -s "$OLD/zed/settings.json" "$H/.config/zed/settings.json"
 printf '[user]\n\tname = Old\n\temail = old@example.invalid\n\tsigningkey = ~/.ssh/old\n' >"$H/.gitconfig.local"
+old_before=$(cd "$OLD" && find . -type f | LC_ALL=C sort | while read -r f; do echo "$f $(cksum <"$f")"; done)
 before=$(repo_state)
 config Darwin >/dev/null
-check "old links into the repo are gone" sh -c "
+check "no legacy link is left in the home directory" sh -c "
   cd '$H'
   for f in .zshrc .zsh_plugins.txt .gitconfig .gitignore_global .config/mise/config.toml .config/zed/settings.json; do
-    if [ -L \"\$f\" ] && case \$(readlink \"\$f\") in '$REPO'/*) true ;; *) false ;; esac; then echo \"\$f still links into the repo\"; exit 1; fi
+    if [ -L \"\$f\" ]; then echo \"\$f is still a link\"; exit 1; fi
   done"
+old_after=$(cd "$OLD" && find . -type f | LC_ALL=C sort | while read -r f; do echo "$f $(cksum <"$f")"; done)
+check "the older checkout was not written to" test "$old_before" = "$old_after"
+check "the shell block was written to a plain .zshrc" grep -q 'dotfiles interactive' "$H/.zshrc"
 check "the old machine-local git identity is kept" test "$(git config --file "$H/.gitconfig.local" user.name)" = Old
-check "the old signing key now turns signing on (as the tracked config used to)" test "$(git config --file "$H/.gitconfig.local" commit.gpgsign)" = true
-check "Zed settings stay a file Zed may write" sh -c "[ -f '$H/.config/zed/settings.json' ] && [ ! -L '$H/.config/zed/settings.json' ]"
+check "the old signing key turns signing on, as the tracked config used to" test "$(HOME=$H git config --global --includes commit.gpgsign)" = true
+check "Zed settings stay a file Zed may write, with the content it had" sh -c "[ -f '$H/.config/zed/settings.json' ] && [ ! -L '$H/.config/zed/settings.json' ] && grep -q vim_mode '$H/.config/zed/settings.json'"
 (
   export HOME="$H"
   cd "$H"
   git config --global foo.bar baz
   echo '{}' >"$H/.config/zed/settings.json"
+  echo 'export X=1' >>"$H/.zshrc"
   mise use -g jq@system
   mise use -g shfmt@system
 ) >/dev/null 2>&1
-check "tool writes after the move leave the repo untouched" test "$before" = "$(repo_state)"
+old_after=$(cd "$OLD" && find . -type f | LC_ALL=C sort | while read -r f; do echo "$f $(cksum <"$f")"; done)
+check "tool writes after the move leave the older checkout untouched" test "$old_before" = "$old_after"
+check "tool writes after the move leave this repo untouched" test "$before" = "$(repo_state)"
+
+# --------------------------------------------------------------------------
+echo "# the machine's own files keep working after setup"
+
+new_home
+printf 'export MY_SETTING=1' >"$H/.bashrc" # a valid file whose last line has no newline
+printf 'export MY_SETTING=1' >"$H/.zshrc"
+config Linux >/dev/null
+config Darwin >/dev/null
+check "bash: .bashrc is still valid, its last line intact" sh -c "bash -n '$H/.bashrc' && grep -qx 'export MY_SETTING=1' '$H/.bashrc'"
+if [ -n "$ZSH" ]; then
+  check "zsh: .zshrc is still valid, its last line intact" sh -c "'$ZSH' -n '$H/.zshrc' && grep -qx 'export MY_SETTING=1' '$H/.zshrc'"
+fi
+snapshot >"$TMP/snap1"
+config Linux >/dev/null
+config Darwin >/dev/null
+snapshot >"$TMP/snap2"
+check "...and running setup again changes nothing" diff "$TMP/snap1" "$TMP/snap2"
+
+new_home
+mkdir -p "$H/.config/git"
+printf 'my-private-rule.txt\n' >"$H/.config/git/ignore"
+config Linux >/dev/null
+repo=$TMP/ignored$n
+git init -q "$repo"
+touch "$repo/my-private-rule.txt" "$repo/.DS_Store" "$repo/notes.txt"
+ignored=$(cd "$repo" && HOME=$H git check-ignore my-private-rule.txt .DS_Store notes.txt | tr '\n' ' ')
+check "git ignore: the machine's own rule and the tracked rules are both active" test "$ignored" = "my-private-rule.txt .DS_Store "
+check "git ignore: the file is the machine's own, not a link into the repo" test ! -L "$H/.config/git/ignore"
+
+new_home
+config Linux >/dev/null
+check "Debian: no Git LFS filter is active (git-lfs is not installed there)" test -z "$(HOME=$H git config --global --includes --get-regexp '^filter\.' || true)"
+new_home
+config Darwin >/dev/null
+check "Mac: the Git LFS filter is active" test "$(HOME=$H git config --global --includes filter.lfs.required)" = true
+
+# --------------------------------------------------------------------------
+echo "# Debian prerequisites: git, curl and libatomic1, named when missing"
+
+libs=$TMP/libs-missing
+mkdir -p "$libs"
+prereq() { DOTFILES_LIB_DIRS=$libs bash "$REPO/install/prereqs.sh"; }
+missing_lib() { ! out=$(prereq 2>&1) && grep -q 'libatomic1' <<<"$out" && grep -q 'apt install' <<<"$out"; }
+check "without libatomic.so.1 it stops early and names libatomic1" missing_lib
+mkdir -p "$TMP/libs-present"
+touch "$TMP/libs-present/libatomic.so.1"
+check "with libatomic.so.1 (and git, curl) the prerequisites pass" env DOTFILES_LIB_DIRS="$TMP/libs-present" bash "$REPO/install/prereqs.sh"
+empty=$TMP/emptybin
+mkdir -p "$empty"
+all_named() { ! out=$(env PATH="$empty" DOTFILES_LIB_DIRS="$libs" "$BASH" "$REPO/install/prereqs.sh" 2>&1) && grep -q 'git curl libatomic1' <<<"$out"; }
+check "without git, curl and the library it names all three" all_named
 
 # --------------------------------------------------------------------------
 echo "# hostname is set only when the machine's own settings name one"
@@ -293,16 +381,20 @@ env HOME="$H" PATH="$stubs2:$PATH" bash "$REPO/install/hostname.sh" </dev/null >
 check "local settings name a host: scutil sets all three names" test "$(grep -c '^scutil --set .* testhost$' "$TMP/mac.log")" = 3
 
 # --------------------------------------------------------------------------
-echo "# a commit that adds a token or private key is refused before it is made"
+echo "# a commit that adds a token or private key, in a file or in its message, is refused"
 
+# A clone with the hooks turned on the way a contributor does: install/hooks.sh.
 mkrepo() {
   rm -rf "$TMP/hooked"
   git init -q "$TMP/hooked"
+  mkdir -p "$TMP/hooked/install"
+  cp -R "$REPO/.githooks" "$TMP/hooked/.githooks"
+  cp "$REPO/install/hooks.sh" "$TMP/hooked/install/hooks.sh"
   git -C "$TMP/hooked" config user.name Test
   git -C "$TMP/hooked" config user.email test@example.invalid
   git -C "$TMP/hooked" config commit.gpgsign false
-  git -C "$TMP/hooked" config core.hooksPath "$REPO/.githooks"
 }
+hooked_commit() { git -C "$TMP/hooked" commit -q "$@"; }
 # Built at run time so this file holds nothing token-shaped itself.
 rand=$(head -c 900 /dev/urandom | base64 | tr -dc 'A-Za-z0-9')
 token="ghp_${rand:0:36}"
@@ -315,18 +407,62 @@ key=$(
 mkrepo
 echo "hello" >"$TMP/hooked/clean.txt"
 git -C "$TMP/hooked" add clean.txt
-check "a clean commit goes through" git -C "$TMP/hooked" commit -q -m clean
+check "hooks are off in a fresh clone until install/hooks.sh runs" test -z "$(git -C "$TMP/hooked" config core.hooksPath || true)"
+bash "$TMP/hooked/install/hooks.sh" >/dev/null
+check "install/hooks.sh turns them on" test "$(git -C "$TMP/hooked" config core.hooksPath)" = .githooks
+check "a clean commit goes through" hooked_commit -m "clean message"
 
 mkrepo
+bash "$TMP/hooked/install/hooks.sh" >/dev/null
 echo "token = $token" >"$TMP/hooked/notes.txt"
 git -C "$TMP/hooked" add notes.txt
-check "a token-shaped string refuses the commit" sh -c "! git -C '$TMP/hooked' commit -q -m token"
-check "...and no commit was made" sh -c "! git -C '$TMP/hooked' rev-parse -q --verify HEAD"
+check "a token-shaped string in a file refuses the commit" refused hooked_commit -m token
+check "...and no commit was made" refused git -C "$TMP/hooked" rev-parse -q --verify HEAD
 
 mkrepo
+bash "$TMP/hooked/install/hooks.sh" >/dev/null
 printf '%s\n' "$key" >"$TMP/hooked/id"
 git -C "$TMP/hooked" add id
-check "a private key refuses the commit" sh -c "! git -C '$TMP/hooked' commit -q -m key"
+check "a private key in a file refuses the commit" refused hooked_commit -m key
+
+mkrepo
+bash "$TMP/hooked/install/hooks.sh" >/dev/null
+echo "hello" >"$TMP/hooked/clean.txt"
+git -C "$TMP/hooked" add clean.txt
+check "a token-shaped string in the commit message refuses the commit" refused hooked_commit -m "use $token for now"
+check "...and no commit was made" refused git -C "$TMP/hooked" rev-parse -q --verify HEAD
+check "a private key in the commit message refuses the commit" refused hooked_commit -m "$(printf 'key follows\n\n%s' "$key")"
+
+# CI's scan: file changes and messages, over the history.
+scan_repo=$TMP/scanned
+mkscan() {
+  rm -rf "$scan_repo"
+  git init -q "$scan_repo"
+  git -C "$scan_repo" config user.name Test
+  git -C "$scan_repo" config user.email test@example.invalid
+  git -C "$scan_repo" config commit.gpgsign false
+  git -C "$scan_repo" config core.hooksPath /dev/null
+  echo hello >"$scan_repo/a.txt"
+  git -C "$scan_repo" add a.txt
+  git -C "$scan_repo" commit -q -m "clean history"
+}
+mkscan
+check "history scan: a clean history passes" bash "$REPO/tests/scan-history.sh" "$scan_repo"
+mkscan
+git -C "$scan_repo" checkout -q -b elsewhere
+echo more >>"$scan_repo/a.txt"
+git -C "$scan_repo" commit -q -am "use $token for now"
+git -C "$scan_repo" checkout -q -
+check "history scan: a secret on another branch is not this history" bash "$REPO/tests/scan-history.sh" "$scan_repo"
+mkscan
+echo "token = $token" >"$scan_repo/b.txt"
+git -C "$scan_repo" add b.txt
+git -C "$scan_repo" commit -q -m "add notes"
+check "history scan: a token in a file change fails" refused bash "$REPO/tests/scan-history.sh" "$scan_repo"
+mkscan
+echo more >>"$scan_repo/a.txt"
+git -C "$scan_repo" commit -q -am "use $token for now"
+check "history scan: a token only in a commit message fails" refused bash "$REPO/tests/scan-history.sh" "$scan_repo"
 
 # --------------------------------------------------------------------------
 echo

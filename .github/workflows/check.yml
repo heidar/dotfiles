@@ -32,13 +32,16 @@ jobs:
         run: ./check.sh
 
   # The Debian setup end to end: one command, as a normal user with no sudo, on a fresh
-  # Debian 13 that has only git and curl (plus an ssh server to test against).
+  # Debian 13 that has git, curl and libatomic1 (plus an ssh server to test against).
   debian:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     container: debian:13
+    defaults:
+      run:
+        shell: bash
     steps:
-      - name: Prerequisites
+      - name: Prerequisites git and curl
         run: |
           apt-get update -qq
           apt-get install -y -qq --no-install-recommends git curl ca-certificates openssh-server openssh-client >/dev/null
@@ -49,10 +52,19 @@ jobs:
           su dev -c 'mkdir -p ~/.ssh && ssh-keygen -q -t ed25519 -N "" -f ~/.ssh/id_ed25519 && cp ~/.ssh/id_ed25519.pub ~/.ssh/authorized_keys'
           /usr/sbin/sshd
       - uses: actions/checkout@v4
-      - name: Set up
+      - name: Without libatomic1 the setup stops early and names it
         run: |
           cp -a "$GITHUB_WORKSPACE" ~dev/dotfiles
           chown -R dev ~dev/dotfiles
+          if out=$(su - dev -c 'cd ~/dotfiles && ./install.sh' 2>&1); then
+            echo "install.sh succeeded without libatomic1"; exit 1
+          fi
+          echo "$out"
+          grep -q 'apt install libatomic1' <<<"$out"
+          test ! -e ~dev/.local/bin/mise
+      - name: Prerequisite libatomic1, then set up
+        run: |
+          apt-get install -y -qq libatomic1 >/dev/null
           su - dev -c "export GITHUB_TOKEN='$GITHUB_TOKEN'; cd ~/dotfiles && ./install.sh"
       - name: Check the result
         run: su - dev -c 'cd ~/dotfiles && E2E_SSH=1 tests/e2e.sh'
