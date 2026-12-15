@@ -1,6 +1,6 @@
 # 0002: Near-default configs, a shorter tool list, and omp as the only agent
 
-Issue: <link, once it exists>
+Issue: https://github.com/heidar/dotfiles/issues/4
 
 ## Why
 
