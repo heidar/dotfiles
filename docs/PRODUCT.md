@@ -23,7 +23,7 @@ The setup is three layers:
 - On the Mac, installs apps with Homebrew, applies macOS settings, Touch ID for sudo and Caps Lock as Control, and updates packages every night.
 - On Debian, updates mise and its tools every night with a systemd user timer.
 - Keeps each machine's differences in untracked local files, so nothing a tool writes lands in this public repo.
-- Checks itself with one command, `./check.sh`, which CI runs on every pull request.
+- Checks itself with one command, `./check.sh`.
 
 ## Core flows
 

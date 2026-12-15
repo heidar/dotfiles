@@ -12,13 +12,13 @@ Never run either against a home directory you care about just to try it. Use a t
 
 ## Test
 
-One command lints every shell script (and checks zsh syntax), checks the tracked files, tests the config-only step against temporary home directories and scans the history, file changes and commit messages, for secrets. It needs only `git` and `mise`; the linters, the scanner and, on a machine with no zsh, a static zsh (`mise.toml`) are installed on first use. It runs on Linux and macOS, and in CI on every pull request.
+One command lints every shell script (and checks zsh syntax), checks the tracked files, tests the config-only step against temporary home directories and scans the history, file changes and commit messages, for secrets. It needs only `git` and `mise`; the linters, the scanner and, on a machine with no zsh, a static zsh (`mise.toml`) are installed on first use. It runs on Linux and macOS.
 
 ```sh
 ./check.sh
 ```
 
-`tests/e2e.sh` checks a machine that `./install.sh` has already set up (tools on PATH for a login shell and `ssh`, Ctrl-R, the prompt, Neovim offline). CI runs it on a fresh Debian 13.
+`tests/e2e.sh` checks a machine that `./install.sh` has already set up (tools on PATH for a login shell and `ssh`, Ctrl-R, the prompt, Neovim offline). It is run by hand, on a fresh Debian 13 for a new setup (see Review).
 
 Once per clone, turn on the git hooks that refuse a commit whose files or message hold a token or private key (installing the dotfiles does not do it; `./check.sh` reminds you while it is off):
 
@@ -39,7 +39,6 @@ The repo is public: no secret, token, private hostname or private project name g
 ```yaml
 issues: github
 docs: docs
-ci_budget: 5m
 ```
 
 ## Layout
@@ -47,7 +46,6 @@ ci_budget: 5m
 ```
 dotfiles/
 ├── .githooks/      # pre-commit, commit-msg: refuse secrets (install/hooks.sh turns them on)
-├── .github/        # workflows/check.yml (CI)
 ├── docs/           # PRODUCT, ARCHITECTURE, features/ (specs), adr/
 ├── ghostty/        # config (Mac)
 ├── git/            # .gitconfig, .gitignore_global
@@ -56,7 +54,7 @@ dotfiles/
 ├── mise/           # global.toml (machine-wide tools)
 ├── nvim/           # init.lua
 ├── shell/          # env.sh (base), interactive.bash, interactive.zsh
-├── tests/          # static, config and end-to-end tests, run by check.sh and CI
+├── tests/          # static, config and end-to-end tests, run by hand: check.sh and tests/e2e.sh
 ├── zed/            # settings.json (Mac)
 ├── check.sh        # the one check command
 ├── install.sh      # idempotent bootstrap script

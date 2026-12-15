@@ -112,7 +112,7 @@ Remove the key and run `install/config.sh` again to go back to unsigned commits.
 
 ## Checks
 
-One command lints every shell script, tests the config-only step against temporary home directories and scans the history for secrets. It needs only `git` and `mise`, and CI runs it on every pull request.
+One command lints every shell script, tests the config-only step against temporary home directories and scans the history for secrets. It needs only `git` and `mise`.
 
 ```sh
 ./check.sh

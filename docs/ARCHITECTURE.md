@@ -23,7 +23,7 @@
 - `install/macos.sh`: macOS settings, power, firewall. Needs sudo. It calls `install/hostname.sh`, which sets the hostname only when `~/.config/dotfiles/local.env` names one.
 - `install/*.plist`: LaunchAgents, copied into `~/Library/LaunchAgents`: nightly package updates at 03:00, and the Caps Lock remap at login.
 - `install/dotfiles-update.service`, `install/dotfiles-update.timer`: Debian's nightly update at 03:00, a systemd user timer: `mise self-update`, then `mise upgrade` of the tools in `mise/global.toml` only (so nothing else, omp included, is upgraded), each failing alone, with the mise that was found at setup (`~/.config/dotfiles/update.env`, written by `install/nightly.sh`), appending to `~/.local/state/dotfiles/update.log`. It runs while the user is logged out only when lingering is on, which takes root (`loginctl enable-linger <user>`); `install.sh` says so when it is off. Neither this nor the Mac's job touches omp.
-- `check.sh`, `tests/`, `.githooks/`, `.github/workflows/check.yml`: the checks (below).
+- `check.sh`, `tests/`, `.githooks/`: the checks (below).
 
 ## How config reaches the machine
 
@@ -61,13 +61,12 @@ omp is installed by omp's own installer (`install/omp.sh`, into `~/.local/bin`),
 ## Checks
 
 - `./check.sh`: lints every shell script (shellcheck, shfmt, `zsh -n`), checks the tracked files (`tests/static.test.sh`), tests the config-only step against temporary home directories (`tests/config.test.sh`) and scans the history, file changes and commit messages, for secrets (`tests/scan-history.sh`). It needs only `git` and `mise`.
-- `tests/e2e.sh`: checks a machine that `./install.sh` has set up: tools, omp, Python 3.14, the 7-day wait, the nightly timer, the prompt on a dumb terminal. CI runs it on a fresh Debian 13.
+- `tests/e2e.sh`: checks a machine that `./install.sh` has set up: tools, omp, Python 3.14, the 7-day wait, the nightly timer, the prompt on a dumb terminal. Run by hand, on a fresh Debian 13 for a new setup.
 - `.githooks/`: refuse a commit whose files or message hold a token or private key. Turned on per clone with `install/hooks.sh`.
-- CI (`.github/workflows/check.yml`): `./check.sh` on Linux and macOS and the fresh-Debian install, on every pull request and on pushes to `master`.
 
 ## External services
 
 - Homebrew and the Mac App Store: Mac packages and apps.
 - mise: downloads command-line tools and runtimes from their releases; `mise.run` installs mise itself on Debian.
 - omp.sh: omp's installer, which downloads the omp binary from omp's build service and checks its signature. It runs only when no omp is installed.
-- GitHub: hosts the repo and runs CI.
+- GitHub: hosts the repo.

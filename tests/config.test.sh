@@ -654,7 +654,7 @@ check "a token-shaped string in the commit message refuses the commit" refused h
 check "...and no commit was made" refused git -C "$TMP/hooked" rev-parse -q --verify HEAD
 check "a private key in the commit message refuses the commit" refused hooked_commit -m "$(printf 'key follows\n\n%s' "$key")"
 
-# CI's scan: file changes and messages, over the history.
+# The history scan ./check.sh runs: file changes and messages, over the history.
 scan_repo=$TMP/scanned
 mkscan() {
   rm -rf "$scan_repo"

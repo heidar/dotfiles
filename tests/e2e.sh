@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # End-to-end checks of a machine that ./install.sh has set up, as the user it ran as.
-# Not part of ./check.sh: it needs the installed tools. CI runs it on a fresh Debian 13.
+# Not part of ./check.sh: it needs the installed tools. Run it by hand on a machine ./install.sh has set up, for a new
+# setup on a fresh Debian 13 (a container is enough).
 # It only reads and starts shells; it does not change the machine's config.
 #
 #   tests/e2e.sh                 environment, interactive shell, Neovim

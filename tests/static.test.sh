@@ -170,6 +170,9 @@ want "the Mac's nightly update still runs brew and mise" sh -c "grep -q 'brew up
 want "install.sh sets the Debian timer up" sh -c "grep -q 'install/nightly.sh' install.sh"
 
 # Docs
+want "the repo has no CI workflow" gone .github/workflows
+want "no doc says CI runs anything" sh -c "! grep -qw CI README.md AGENTS.md docs/PRODUCT.md docs/ARCHITECTURE.md"
+want "AGENTS.md sets no CI budget" lacks 'ci_budget' AGENTS.md
 want "README.md tells a new Debian machine's owner to install unattended-upgrades" sh -c "grep -q 'apt install.*unattended-upgrades' README.md"
 want "install/prereqs.sh does not check for unattended-upgrades" sh -c "! grep -q unattended-upgrades install/prereqs.sh install.sh"
 section=$(sed -n '/^## How config reaches a machine/,/^## /p' AGENTS.md | sed '1d;$d' | sed '/^$/d')
